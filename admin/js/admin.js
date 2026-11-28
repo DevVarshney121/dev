@@ -21,9 +21,10 @@
     rooms: null,
     facilities: null,
     gallery: null,
+    contact: null,
   };
   let activeNavView = "overview";
-  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all", gallery: "all" };
+  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all", gallery: "all", contact: "all" };
   const collapsedSections = new Set();
 
   // ==========================================================================
@@ -93,7 +94,7 @@
     } catch {}
   }
 
-  const lastServerJson = { home: "", about: "", rooms: "", facilities: "", gallery: "" };
+  const lastServerJson = { home: "", about: "", rooms: "", facilities: "", gallery: "", contact: "" };
 
   async function apiJson(url, options = {}) {
     const res = await fetch(url, {
@@ -170,7 +171,7 @@
   });
 
   function hydrateDashboardFromCache() {
-    ["home", "about", "rooms", "facilities", "gallery"].forEach((pageKey) => {
+    ["home", "about", "rooms", "facilities", "gallery", "contact"].forEach((pageKey) => {
       if (pagesState[pageKey]) return;
       const cached = readSiteCmsCache(pageKey);
       if (cached?.content) {
@@ -204,6 +205,7 @@
         loadPageData("rooms", true),
         loadPageData("facilities", true),
         loadPageData("gallery", true),
+        loadPageData("contact", true),
         checkSystemHealth(),
       ]);
       if (session?.theme) applyAdminTheme(session.theme);
@@ -250,6 +252,7 @@
       loadPageData("rooms", true),
       loadPageData("facilities", true),
       loadPageData("gallery", true),
+      loadPageData("contact", true),
       checkSystemHealth(),
     ]);
   }
@@ -402,6 +405,8 @@
       $("#view-facilities").hidden = false;
     } else if (navKey === "gallery") {
       $("#view-gallery").hidden = false;
+    } else if (navKey === "contact") {
+      $("#view-contact").hidden = false;
     } else if (navKey === "settings") {
       $("#view-settings").hidden = false;
     } else {
@@ -429,7 +434,7 @@
   $("#sectionSearch")?.addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
     const targetPage =
-      ["about", "rooms", "facilities", "gallery"].includes(activeNavView) ? activeNavView : "home";
+      ["about", "rooms", "facilities", "gallery", "contact"].includes(activeNavView) ? activeNavView : "home";
     if (query) {
       if (targetPage === "home" && activeNavView !== "home") switchView("home");
       sectionFilterByPage[targetPage] = "all";
@@ -558,6 +563,13 @@
       saveAllBtn: () => $("#saveAllGalleryBtn"),
       label: "Gallery",
       buildSections: buildGallerySections,
+    },
+    contact: {
+      container: () => $("#contactSectionsContainer"),
+      pills: () => $("#contactSectionPills"),
+      saveAllBtn: () => $("#saveAllContactBtn"),
+      label: "Contact",
+      buildSections: buildContactSections,
     },
   };
 
@@ -713,6 +725,14 @@
         (data.gallerySection?.categories || []).forEach((cat) => {
           if (!cat.key && cat.label) cat.key = slugify(cat.label);
         });
+      }
+    } else if (pageKey === "contact") {
+      if (!fromTextToArray) {
+        if (data.hero) data.hero.pointsText = (data.hero.points || []).join(", ");
+      } else {
+        if (data.hero && typeof data.hero.pointsText === "string") {
+          data.hero.points = data.hero.pointsText.split(",").map((s) => s.trim()).filter(Boolean);
+        }
       }
     }
   }
@@ -1011,6 +1031,8 @@
     comfortChip: () => ({ key: "amenity-" + Date.now(), title: "New Amenity", description: "Describe how this supports daily resident stay." }),
     galleryCat: () => ({ key: "cat-" + Date.now(), label: "New Category" }),
     galleryItem: () => ({ category: "exterior", caption: "New PG Photo", src: "images/PG Exterior.png", alt: "The Elite Stay PG & Hostel" }),
+    contactCard: () => ({ icon: "☎", title: "New Contact", value: "Add phone, email or info" }),
+    quickInquiryCard: () => ({ image: "images/3 Seater Room.jpeg", title: "New Inquiry Option", description: "Explain how residents can inquire.", buttonText: "Inquire →", buttonUrl: "#contact-form" }),
   };
 
   // Wire shared events for any configured page (Home, About, Rooms, etc.)
@@ -2246,11 +2268,143 @@
     ];
   }
 
+  // ==========================================================================
+  // 6F. CONTACT PAGE SECTIONS
+  // ==========================================================================
+  function buildContactSections(data) {
+    const p = "contact";
+    return [
+      sectionWrapper(
+        p, 1, "hero", "Contact Hero Banner",
+        "Contact page ka top blue banner, buttons aur photo",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow Label", "hero.eyebrow")}
+          ${textField(p, "Heading Prefix", "hero.titlePrefix")}
+          ${textField(p, "Heading Highlight", "hero.titleHighlight")}
+          ${textField(p, "Image Alt Text", "hero.imageAlt")}
+          ${textareaField(p, "Hero Description", "hero.subtitle")}
+          ${textField(p, "Primary Button Text", "hero.primaryBtnText")}
+          ${textField(p, "Primary Button Link", "hero.primaryBtnUrl")}
+          ${textField(p, "Secondary Button Text", "hero.secondaryBtnText")}
+          ${textField(p, "Secondary Button Link", "hero.secondaryBtnUrl")}
+          ${textField(p, "Bottom Highlights (comma separated)", "hero.pointsText", true)}
+          ${imageUploadField(p, "Hero Right Photo", "hero.image", "hero")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 2, "contactCardsSection", "Quick Contact Cards (Call, Email, Visit, WhatsApp)",
+        "Page ke upar dikhne wale 4 contact info cards",
+        `<div class="sub-heading-row">
+          <h4>Contact Cards (${(data.contactCardsSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="contactCardsSection.cards" data-template="contactCard">+ Add Contact Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.contactCardsSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Card #${i + 1}: ${esc(c.title)}</strong>${itemToolbar("contactCardsSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Symbol / Icon", `contactCardsSection.cards.${i}.icon`)}
+              ${textField(p, "Card Title", `contactCardsSection.cards.${i}.title`)}
+              ${textField(p, "Value (Phone / Email / Location)", `contactCardsSection.cards.${i}.value`, true)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 3, "formLocationSection", "Inquiry Form Headings & Google Location Map",
+        "Form labels, buttons aur Beta 1 map address / coordinates",
+        `<div class="form-2col">
+          ${textField(p, "Form Eyebrow", "formLocationSection.formEyebrow")}
+          ${textField(p, "Form Title", "formLocationSection.formTitle")}
+          ${textareaField(p, "Form Subtitle", "formLocationSection.formSubtitle")}
+          ${textField(p, "WhatsApp Button Text", "formLocationSection.whatsappBtnText")}
+          ${textField(p, "Submit Button Text", "formLocationSection.submitBtnText")}
+          ${textField(p, "Location Eyebrow", "formLocationSection.locationEyebrow")}
+          ${textField(p, "Location Title", "formLocationSection.locationTitle")}
+          ${textareaField(p, "Location Description", "formLocationSection.locationSubtitle")}
+          ${textField(p, "Address Card Title", "formLocationSection.addressCardTitle")}
+          ${textField(p, "Directions Button Text", "formLocationSection.directionsBtnText")}
+          ${textareaField(p, "Full PG Address", "formLocationSection.address")}
+          ${textField(p, "Map Latitude", "formLocationSection.lat")}
+          ${textField(p, "Map Longitude", "formLocationSection.lng")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 4, "nearbyHeaderSection", "Nearby Locations Header & Note",
+        "Colleges, Metro aur Markets filter grid ke upar aur niche ka text",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "nearbyHeaderSection.eyebrow")}
+          ${textField(p, "Title", "nearbyHeaderSection.title")}
+          ${textareaField(p, "Subtitle", "nearbyHeaderSection.subtitle")}
+          ${textField(p, "Bottom Note Bold Title", "nearbyHeaderSection.noteTitle")}
+          ${textField(p, "Map Link Text", "nearbyHeaderSection.mapLinkText")}
+          ${textareaField(p, "Bottom Commute Note", "nearbyHeaderSection.noteText")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 5, "quickInquiriesSection", "Quick Inquiries Cards",
+        "Room Availability, Pricing & Facilities aur General Inquiry cards",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "quickInquiriesSection.eyebrow")}
+          ${textField(p, "Section Title", "quickInquiriesSection.title")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Inquiry Cards (${(data.quickInquiriesSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="quickInquiriesSection.cards" data-template="quickInquiryCard">+ Add Inquiry Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.quickInquiriesSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Card #${i + 1}: ${esc(c.title)}</strong>${itemToolbar("quickInquiriesSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Card Title", `quickInquiriesSection.cards.${i}.title`)}
+              ${textField(p, "Button Text", `quickInquiriesSection.cards.${i}.buttonText`)}
+              ${textField(p, "Button Link", `quickInquiriesSection.cards.${i}.buttonUrl`, true)}
+              ${textareaField(p, "Description", `quickInquiriesSection.cards.${i}.description`)}
+              ${imageUploadField(p, "Card Photo", `quickInquiriesSection.cards.${i}.image`, "contact")}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 6, "faqSection", "Contact Page FAQs",
+        "Contact page ke niche wale Questions & Answers",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "faqSection.eyebrow")}
+          ${textField(p, "Title", "faqSection.title")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>FAQ Questions (${(data.faqSection?.items || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="faqSection.items" data-template="faq">+ Add FAQ</button>
+        </div>
+        <div class="items-list">
+          ${(data.faqSection?.items || []).map((f, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>FAQ #${i + 1}</strong>${itemToolbar("faqSection.items", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Question", `faqSection.items.${i}.question`, true)}
+              ${textareaField(p, "Answer", `faqSection.items.${i}.answer`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 7, "ctaSection", "Bottom Call-to-Action Banner",
+        "Footer se pehle wala blue banner",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "ctaSection.eyebrow")}
+          ${textField(p, "Title", "ctaSection.title")}
+          ${textareaField(p, "Subtitle", "ctaSection.subtitle")}
+          ${textField(p, "Button Text", "ctaSection.buttonText")}
+          ${textField(p, "Button URL", "ctaSection.buttonUrl")}
+        </div>`,
+      ),
+    ];
+  }
+
   // Wire all active page editors and boot the app
   wirePageEditor("home");
   wirePageEditor("about");
   wirePageEditor("rooms");
   wirePageEditor("facilities");
   wirePageEditor("gallery");
+  wirePageEditor("contact");
   initApp();
 })();

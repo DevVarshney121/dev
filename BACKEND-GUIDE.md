@@ -22,6 +22,7 @@ Ye guide isliye banayi gayi hai taaki aapko (bina coding knowledge ke bhi) hames
 - `js/rooms-cms.js` — `rooms.html` khulte hi `/api/page?key=rooms` se live data update karta hai
 - `js/facilities-cms.js` — `facilities.html` khulte hi `/api/page?key=facilities` se live data update karta hai
 - `js/gallery-cms.js` — `gallery.html` khulte hi `/api/page?key=gallery` se live photos aur categories update karta hai
+- `js/contact-cms.js` — `contact.html` khulte hi `/api/page?key=contact` se live details, map aur FAQs update karta hai
 - `supabase/` — Database reference files
   - `supabase/schema.sql` — Database tables (`cms_admin_auth`, `cms_pages`, `cms_media_assets`) ki list
   - `supabase/functions/website-cms/index.ts` — Supabase cloud par chalne wala backend logic

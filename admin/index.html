@@ -149,8 +149,8 @@
         <button type="button" class="nav-item" data-nav="gallery">
           <i class="fa-solid fa-images"></i><span>Gallery</span>
         </button>
-        <button type="button" class="nav-item upcoming" data-nav="contact">
-          <i class="fa-solid fa-envelope"></i><span>Contact</span><em class="soon-tag">Soon</em>
+        <button type="button" class="nav-item" data-nav="contact">
+          <i class="fa-solid fa-envelope"></i><span>Contact</span>
         </button>
 
         <div class="nav-divider"></div>
@@ -250,7 +250,7 @@
           <div class="panel-box">
             <div class="panel-title-row">
               <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
-              <span class="phase-badge">Phase 5: Home, About, Rooms, Facilities &amp; Gallery Active</span>
+              <span class="phase-badge">All 6 Pages Active (Complete Website CMS)</span>
             </div>
 
             <div class="page-cards-grid">
@@ -299,13 +299,13 @@
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
-              <button type="button" class="page-shortcut locked-card" data-jump="contact">
+              <button type="button" class="page-shortcut active-card" data-jump="contact">
                 <div class="ps-icon"><i class="fa-solid fa-envelope"></i></div>
                 <div class="ps-text">
                   <strong>Contact Page</strong>
-                  <small>Will unlock after Home section is marked Done</small>
+                  <small>Hero, Call/Email/WhatsApp Cards, Form &amp; Location Map, FAQs &amp; CTA</small>
                 </div>
-                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
             </div>
           </div>
@@ -495,6 +495,37 @@
           </div>
 
           <div id="gallerySectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW B6: CONTACT PAGE MANAGEMENT -->
+        <section id="view-contact" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Contact Page Management</h2>
+              <p>Phone, Email, WhatsApp, Location Map, Form text, Quick Inquiry cards aur FAQs yahan se update karein.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/contact.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live Contact
+              </a>
+              <button type="button" id="saveAllContactBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <div id="contactSectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (7)</button>
+            <button type="button" class="pill-btn" data-sec-filter="hero">1. Hero Banner</button>
+            <button type="button" class="pill-btn" data-sec-filter="contactCardsSection">2. Contact Cards</button>
+            <button type="button" class="pill-btn" data-sec-filter="formLocationSection">3. Form &amp; Map</button>
+            <button type="button" class="pill-btn" data-sec-filter="nearbyHeaderSection">4. Nearby Header</button>
+            <button type="button" class="pill-btn" data-sec-filter="quickInquiriesSection">5. Quick Inquiries</button>
+            <button type="button" class="pill-btn" data-sec-filter="faqSection">6. FAQs</button>
+            <button type="button" class="pill-btn" data-sec-filter="ctaSection">7. Bottom CTA</button>
+          </div>
+
+          <div id="contactSectionsContainer" class="sections-stack"></div>
         </section>
 
         <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->
