@@ -1,4 +1,4 @@
-const CACHE_NAME = "elite-stay-pg-v7";
+const CACHE_NAME = "elite-stay-pg-v8";
 
 const FILES_TO_CACHE = [
   "./",
@@ -16,7 +16,8 @@ const FILES_TO_CACHE = [
   "./js/main.js",
   "./js/home-cms.js",
   "./js/about-cms.js",
-  "./js/rooms-cms.js"
+  "./js/rooms-cms.js",
+  "./js/facilities-cms.js"
 ];
 
 self.addEventListener("install", event => {

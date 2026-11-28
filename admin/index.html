@@ -143,8 +143,8 @@
         <button type="button" class="nav-item" data-nav="rooms">
           <i class="fa-solid fa-bed"></i><span>Rooms</span>
         </button>
-        <button type="button" class="nav-item upcoming" data-nav="facilities">
-          <i class="fa-solid fa-utensils"></i><span>Facilities</span><em class="soon-tag">Soon</em>
+        <button type="button" class="nav-item" data-nav="facilities">
+          <i class="fa-solid fa-utensils"></i><span>Facilities</span>
         </button>
         <button type="button" class="nav-item upcoming" data-nav="gallery">
           <i class="fa-solid fa-images"></i><span>Gallery</span><em class="soon-tag">Soon</em>
@@ -250,7 +250,7 @@
           <div class="panel-box">
             <div class="panel-title-row">
               <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
-              <span class="phase-badge">Phase 3: Home, About &amp; Rooms Active</span>
+              <span class="phase-badge">Phase 4: Home, About, Rooms &amp; Facilities Active</span>
             </div>
 
             <div class="page-cards-grid">
@@ -281,13 +281,13 @@
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
-              <button type="button" class="page-shortcut locked-card" data-jump="facilities">
+              <button type="button" class="page-shortcut active-card" data-jump="facilities">
                 <div class="ps-icon"><i class="fa-solid fa-utensils"></i></div>
                 <div class="ps-text">
                   <strong>Facilities Page</strong>
-                  <small>Will unlock after Home section is marked Done</small>
+                  <small>Hero, Key Facility Cards, Food Menu &amp; Tiffin, Service Standards &amp; Amenities</small>
                 </div>
-                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
               <button type="button" class="page-shortcut locked-card" data-jump="gallery">
@@ -437,6 +437,36 @@
           </div>
 
           <div id="roomsSectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW B4: FACILITIES PAGE MANAGEMENT -->
+        <section id="view-facilities" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Facilities Page Management</h2>
+              <p>Key facilities cards, weekly rotational menu, tiffin service, service standards aur amenities yahan se edit karein.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/facilities.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live Facilities
+              </a>
+              <button type="button" id="saveAllFacilitiesBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <div id="facilitiesSectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (6)</button>
+            <button type="button" class="pill-btn" data-sec-filter="hero">1. Hero Banner</button>
+            <button type="button" class="pill-btn" data-sec-filter="keyFacilitiesSection">2. Key Facilities</button>
+            <button type="button" class="pill-btn" data-sec-filter="foodMenuSection">3. Food Menu &amp; Tiffin</button>
+            <button type="button" class="pill-btn" data-sec-filter="serviceSection">4. Service Standards</button>
+            <button type="button" class="pill-btn" data-sec-filter="comfortsSection">5. Additional Comforts</button>
+            <button type="button" class="pill-btn" data-sec-filter="ctaSection">6. Bottom CTA</button>
+          </div>
+
+          <div id="facilitiesSectionsContainer" class="sections-stack"></div>
         </section>
 
         <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->

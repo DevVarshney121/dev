@@ -19,9 +19,10 @@
     home: null,
     about: null,
     rooms: null,
+    facilities: null,
   };
   let activeNavView = "overview";
-  const sectionFilterByPage = { home: "all", about: "all", rooms: "all" };
+  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all" };
   const collapsedSections = new Set();
 
   // ==========================================================================
@@ -91,7 +92,7 @@
     } catch {}
   }
 
-  const lastServerJson = { home: "", about: "", rooms: "" };
+  const lastServerJson = { home: "", about: "", rooms: "", facilities: "" };
 
   async function apiJson(url, options = {}) {
     const res = await fetch(url, {
@@ -168,7 +169,7 @@
   });
 
   function hydrateDashboardFromCache() {
-    ["home", "about", "rooms"].forEach((pageKey) => {
+    ["home", "about", "rooms", "facilities"].forEach((pageKey) => {
       if (pagesState[pageKey]) return;
       const cached = readSiteCmsCache(pageKey);
       if (cached?.content) {
@@ -200,6 +201,7 @@
         loadPageData("home", true),
         loadPageData("about", true),
         loadPageData("rooms", true),
+        loadPageData("facilities", true),
         checkSystemHealth(),
       ]);
       if (session?.theme) applyAdminTheme(session.theme);
@@ -244,6 +246,7 @@
       loadPageData("home", true),
       loadPageData("about", true),
       loadPageData("rooms", true),
+      loadPageData("facilities", true),
       checkSystemHealth(),
     ]);
   }
@@ -369,7 +372,6 @@
   // 3. NAVIGATION, MOBILE DRAWER & SECTION SEARCH
   // ==========================================================================
   const UPCOMING_LABELS = {
-    facilities: "Facilities & Weekly Menu Management",
     gallery: "Gallery Management",
     contact: "Contact & Inquiries Management",
   };
@@ -394,6 +396,8 @@
       $("#view-about").hidden = false;
     } else if (navKey === "rooms") {
       $("#view-rooms").hidden = false;
+    } else if (navKey === "facilities") {
+      $("#view-facilities").hidden = false;
     } else if (navKey === "settings") {
       $("#view-settings").hidden = false;
     } else {
@@ -421,7 +425,7 @@
   $("#sectionSearch")?.addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
     const targetPage =
-      activeNavView === "about" || activeNavView === "rooms" ? activeNavView : "home";
+      ["about", "rooms", "facilities"].includes(activeNavView) ? activeNavView : "home";
     if (query) {
       if (targetPage === "home" && activeNavView !== "home") switchView("home");
       sectionFilterByPage[targetPage] = "all";
@@ -536,6 +540,13 @@
       saveAllBtn: () => $("#saveAllRoomsBtn"),
       label: "Rooms",
       buildSections: buildRoomsSections,
+    },
+    facilities: {
+      container: () => $("#facilitiesSectionsContainer"),
+      pills: () => $("#facilitiesSectionPills"),
+      saveAllBtn: () => $("#saveAllFacilitiesBtn"),
+      label: "Facilities",
+      buildSections: buildFacilitiesSections,
     },
   };
 
@@ -668,6 +679,17 @@
           if (typeof c.itemsText === "string") {
             c.items = c.itemsText.split("\n").map((s) => s.trim()).filter(Boolean);
           }
+        });
+      }
+    } else if (pageKey === "facilities") {
+      if (!fromTextToArray) {
+        if (data.hero) data.hero.pointsText = (data.hero.points || []).join(", ");
+      } else {
+        if (data.hero && typeof data.hero.pointsText === "string") {
+          data.hero.points = data.hero.pointsText.split(",").map((s) => s.trim()).filter(Boolean);
+        }
+        (data.comfortsSection?.chips || []).forEach((chip) => {
+          if (!chip.key && chip.title) chip.key = slugify(chip.title);
         });
       }
     }
@@ -950,6 +972,9 @@
     breakdownCard: () => ({ icon: "✦", title: "New Category", items: ["Feature item 1", "Feature item 2"] }),
     compareRow: () => ({ feature: "New Feature", col4: "Included", col3: "Included", col2: "Included", col1: "Included" }),
     checklistPair: () => ({ label: "New Item:", detail: "Details about this point." }),
+    facilityPhotoCard: () => ({ image: "images/PG Exterior.png", title: "New Facility", description: "Describe this facility." }),
+    serviceCard: () => ({ icon: "fa-solid fa-star", title: "New Service Standard", description: "Describe this hygiene or service promise." }),
+    comfortChip: () => ({ key: "amenity-" + Date.now(), title: "New Amenity", description: "Describe how this supports daily resident stay." }),
   };
 
   // Wire shared events for any configured page (Home, About, Rooms, etc.)
@@ -1942,9 +1967,135 @@
     ];
   }
 
+  // ==========================================================================
+  // 6D. FACILITIES PAGE SECTIONS
+  // ==========================================================================
+  function buildFacilitiesSections(data) {
+    const p = "facilities";
+    return [
+      sectionWrapper(
+        p, 1, "hero", "Facilities Hero Banner",
+        "Facilities page ka top blue banner, buttons aur photo",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow Label", "hero.eyebrow")}
+          ${textField(p, "Heading Prefix", "hero.titlePrefix")}
+          ${textField(p, "Heading Highlight", "hero.titleHighlight")}
+          ${textField(p, "Image Alt Text", "hero.imageAlt")}
+          ${textareaField(p, "Hero Description", "hero.subtitle")}
+          ${textField(p, "Primary Button Text", "hero.primaryBtnText")}
+          ${textField(p, "Primary Button Link", "hero.primaryBtnUrl")}
+          ${textField(p, "Secondary Button Text", "hero.secondaryBtnText")}
+          ${textField(p, "Secondary Button Link", "hero.secondaryBtnUrl")}
+          ${textField(p, "Bottom Highlights (comma separated)", "hero.pointsText", true)}
+          ${imageUploadField(p, "Hero Right Photo", "hero.image", "hero")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 2, "keyFacilitiesSection", "Key Facilities Grid Cards",
+        "12+ photo cards (AC, Food, Water, Washing Machine, Security, Parking etc.)",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "keyFacilitiesSection.eyebrow")}
+          ${textField(p, "Title", "keyFacilitiesSection.title")}
+          ${textareaField(p, "Subtitle", "keyFacilitiesSection.subtitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Facility Photo Cards (${(data.keyFacilitiesSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="keyFacilitiesSection.cards" data-template="facilityPhotoCard">+ Add Facility Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.keyFacilitiesSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Facility #${i + 1}: ${esc(c.title)}</strong>${itemToolbar("keyFacilitiesSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Card Title", `keyFacilitiesSection.cards.${i}.title`)}
+              ${textField(p, "Description", `keyFacilitiesSection.cards.${i}.description`)}
+              ${imageUploadField(p, "Card Photo", `keyFacilitiesSection.cards.${i}.image`, "facilities")}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 3, "foodMenuSection", "Rotational Food Menu & Tiffin Service",
+        "Breakfast, Lunch, Dinner rotation items aur Morning Tiffin card",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "foodMenuSection.eyebrow")}
+          ${textField(p, "Title", "foodMenuSection.title")}
+          ${textareaField(p, "Menu Note / Subtitle", "foodMenuSection.subtitle")}
+          ${textField(p, "Breakfast Heading", "foodMenuSection.breakfastLabel")}
+          ${textareaField(p, "Breakfast Items", "foodMenuSection.breakfastText")}
+          ${textField(p, "Lunch Heading", "foodMenuSection.lunchLabel")}
+          ${textareaField(p, "Lunch Items", "foodMenuSection.lunchText")}
+          ${textField(p, "Dinner Heading", "foodMenuSection.dinnerLabel")}
+          ${textareaField(p, "Dinner Items", "foodMenuSection.dinnerText")}
+          ${textField(p, "Tiffin Card Icon (FontAwesome)", "foodMenuSection.tiffinIcon")}
+          ${textField(p, "Tiffin Card Title", "foodMenuSection.tiffinTitle")}
+          ${textareaField(p, "Tiffin Card Description", "foodMenuSection.tiffinDescription")}
+          ${textField(p, "Tiffin Button Text", "foodMenuSection.tiffinButtonText")}
+          ${textField(p, "Tiffin WhatsApp / Link URL", "foodMenuSection.tiffinButtonUrl")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 4, "serviceSection", "Service Standards & Hygiene Promise",
+        "Daily Housekeeping, Quick Maintenance aur 24x7 Power/Water cards",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "serviceSection.eyebrow")}
+          ${textField(p, "Title", "serviceSection.title")}
+          ${textareaField(p, "Subtitle", "serviceSection.subtitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Service Cards (${(data.serviceSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="serviceSection.cards" data-template="serviceCard">+ Add Service Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.serviceSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Service #${i + 1}: ${esc(c.title)}</strong>${itemToolbar("serviceSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "FontAwesome Icon Class", `serviceSection.cards.${i}.icon`)}
+              ${textField(p, "Card Title", `serviceSection.cards.${i}.title`)}
+              ${textareaField(p, "Description", `serviceSection.cards.${i}.description`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 5, "comfortsSection", "Additional Comforts (Clickable Chips)",
+        "Wi-Fi, Power Backup, CCTV, Fridge, Lift, Washing Machine clickable chips",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "comfortsSection.eyebrow")}
+          ${textField(p, "Title", "comfortsSection.title")}
+          ${textareaField(p, "Subtitle", "comfortsSection.subtitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Amenity Chips (${(data.comfortsSection?.chips || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="comfortsSection.chips" data-template="comfortChip">+ Add Amenity Chip</button>
+        </div>
+        <div class="items-list">
+          ${(data.comfortsSection?.chips || []).map((ch, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Chip #${i + 1}: ${esc(ch.title)}</strong>${itemToolbar("comfortsSection.chips", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Chip Title (Button Text)", `comfortsSection.chips.${i}.title`)}
+              ${textareaField(p, "Detail Shown When Clicked", `comfortsSection.chips.${i}.description`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 6, "ctaSection", "Bottom Call-to-Action Banner",
+        "Footer se pehle wala blue banner",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "ctaSection.eyebrow")}
+          ${textField(p, "Title", "ctaSection.title")}
+          ${textareaField(p, "Subtitle", "ctaSection.subtitle")}
+          ${textField(p, "Button Text", "ctaSection.buttonText")}
+          ${textField(p, "Button URL", "ctaSection.buttonUrl")}
+        </div>`,
+      ),
+    ];
+  }
+
   // Wire all active page editors and boot the app
   wirePageEditor("home");
   wirePageEditor("about");
   wirePageEditor("rooms");
+  wirePageEditor("facilities");
   initApp();
 })();

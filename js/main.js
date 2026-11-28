@@ -647,15 +647,19 @@ document.querySelectorAll("[data-floating-instagram]").forEach(link=>{
     markets:["Nearby Markets (Jagat Farm)","Jagat Farm is nearby for groceries, stationery, pharmacies, ATMs, salons and everyday essentials."],
     washing:["Washing Machine","Washing machine facility is available for residents for convenient everyday laundry needs."]
   };
-  const amenityButtons=document.querySelectorAll("[data-amenity]");
-  const amenityTitle=document.querySelector("[data-amenity-title]");
-  const amenityDescription=document.querySelector("[data-amenity-description]");
-  amenityButtons.forEach(btn=>btn.addEventListener("click",()=>{
-    const data=amenities[btn.dataset.amenity]; if(!data)return;
-    amenityButtons.forEach(b=>b.classList.toggle("active",b===btn));
-    if(amenityTitle)amenityTitle.textContent=data[0]+":";
-    if(amenityDescription)amenityDescription.textContent=data[1];
-  }));
+  const chipPanel = document.querySelector(".amenity-chip-panel");
+  chipPanel?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-amenity]");
+    if (!btn) return;
+    chipPanel.querySelectorAll("[data-amenity]").forEach((b) => b.classList.toggle("active", b === btn));
+    const fallback = amenities[btn.dataset.amenity];
+    const titleVal = btn.dataset.amenityTitle || (fallback ? fallback[0] : btn.textContent.trim());
+    const descVal = btn.dataset.amenityDesc || (fallback ? fallback[1] : "");
+    const titleEl = chipPanel.querySelector("[data-amenity-title]");
+    const descEl = chipPanel.querySelector("[data-amenity-description]");
+    if (titleEl) titleEl.textContent = titleVal + ":";
+    if (descEl) descEl.textContent = descVal;
+  });
 })();
 
 
