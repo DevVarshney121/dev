@@ -1,0 +1,12 @@
+{
+  "name": "elite-stay-pg",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Elite Stay PG & Hostel Website + Admin CMS Backend",
+  "scripts": {
+    "dev": "node scripts/dev-server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

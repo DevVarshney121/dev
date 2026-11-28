@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Admin Dashboard | The Elite Stay PG &amp; Hostel</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <link rel="stylesheet" href="/admin/css/admin.css">
+</head>
+<body>
+  <!-- =======================================================================
+       SCREEN 1: ADMIN LOGIN & FORGOT PASSWORD (DOB VERIFICATION)
+       Jab tak login na ho, dashboard hide rehta hai.
+       ======================================================================= -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/images/elite-stay-logo.png" alt="The Elite Stay PG & Hostel">
+        <div>
+          <h1>The Elite Stay</h1>
+          <span>PG &amp; HOSTEL • ADMIN PANEL</span>
+        </div>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" class="auth-form">
+        <h2>Welcome Back, Admin</h2>
+        <p class="auth-sub">Enter your admin password to manage website content.</p>
+
+        <div class="field-group">
+          <label for="loginPassword">Admin Password</label>
+          <div class="password-wrap">
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter admin password">
+            <button type="button" class="eye-btn" data-toggle-pw="loginPassword" aria-label="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="loginError" class="form-alert error" hidden></div>
+        <div id="loginSuccess" class="form-alert success" hidden></div>
+
+        <button type="submit" id="loginBtn" class="btn-gold full-btn">
+          <i class="fa-solid fa-lock-open"></i> Sign In to Dashboard
+        </button>
+
+        <div class="auth-links">
+          <button type="button" id="showForgotBtn" class="link-btn">Forgot Password?</button>
+          <a href="/index.html" class="link-btn">← Back to Website</a>
+        </div>
+      </form>
+
+      <!-- Forgot Password Form (Verify Date of Birth -> Set New Password) -->
+      <form id="forgotForm" class="auth-form" hidden>
+        <h2>Reset Admin Password</h2>
+        <p class="auth-sub">Enter your Date of Birth (DD-MM-YYYY) to create a new password.</p>
+
+        <div class="field-group">
+          <label for="forgotDob">Date of Birth</label>
+          <input id="forgotDob" type="text" required placeholder="DD-MM-YYYY" autocomplete="off">
+          <small class="field-hint">Format: DD-MM-YYYY (for example 15-08-2000)</small>
+        </div>
+
+        <div class="field-group">
+          <label for="forgotNewPw">New Password</label>
+          <div class="password-wrap">
+            <input id="forgotNewPw" type="password" required minlength="6" placeholder="Minimum 6 characters">
+            <button type="button" class="eye-btn" data-toggle-pw="forgotNewPw" aria-label="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="forgotConfirmPw">Confirm New Password</label>
+          <div class="password-wrap">
+            <input id="forgotConfirmPw" type="password" required minlength="6" placeholder="Re-enter new password">
+            <button type="button" class="eye-btn" data-toggle-pw="forgotConfirmPw" aria-label="Show password">
+              <i class="fa-solid fa-eye"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="forgotError" class="form-alert error" hidden></div>
+
+        <button type="submit" id="forgotSubmitBtn" class="btn-gold full-btn">
+          <i class="fa-solid fa-key"></i> Verify DOB &amp; Update Password
+        </button>
+
+        <div class="auth-links">
+          <button type="button" id="backToLoginBtn" class="link-btn">← Back to Login</button>
+          <a href="/index.html" class="link-btn">Visit Website</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       SCREEN 2: ADMIN DASHBOARD SHELL
+       ======================================================================= -->
+  <div id="dashboardShell" class="dashboard-shell" hidden>
+    <!-- Mobile Drawer Overlay -->
+    <div id="sidebarOverlay" class="sidebar-overlay" hidden></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <img src="/images/elite-stay-logo.png" alt="The Elite Stay Logo">
+        <div>
+          <strong>The Elite Stay</strong>
+          <span>— PG &amp; HOSTEL —</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Admin sections">
+        <button type="button" class="nav-item active" data-nav="overview">
+          <i class="fa-solid fa-house-laptop"></i><span>Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-nav="home">
+          <i class="fa-solid fa-house"></i><span>Home</span>
+        </button>
+        <button type="button" class="nav-item upcoming" data-nav="about">
+          <i class="fa-solid fa-circle-info"></i><span>About</span><em class="soon-tag">Soon</em>
+        </button>
+        <button type="button" class="nav-item upcoming" data-nav="rooms">
+          <i class="fa-solid fa-bed"></i><span>Rooms</span><em class="soon-tag">Soon</em>
+        </button>
+        <button type="button" class="nav-item upcoming" data-nav="facilities">
+          <i class="fa-solid fa-utensils"></i><span>Facilities</span><em class="soon-tag">Soon</em>
+        </button>
+        <button type="button" class="nav-item upcoming" data-nav="gallery">
+          <i class="fa-solid fa-images"></i><span>Gallery</span><em class="soon-tag">Soon</em>
+        </button>
+        <button type="button" class="nav-item upcoming" data-nav="contact">
+          <i class="fa-solid fa-envelope"></i><span>Contact</span><em class="soon-tag">Soon</em>
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <button type="button" class="nav-item" data-nav="settings">
+          <i class="fa-solid fa-gear"></i><span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer-card">
+        <div class="status-dot"></div>
+        <div>
+          <strong>Live CMS Connected</strong>
+          <small>Supabase + Vercel</small>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <label class="search-box">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input id="sectionSearch" type="search" placeholder="Search Home section (e.g. Hero, Rooms, FAQ...)">
+          </label>
+        </div>
+
+        <div class="topbar-right">
+          <a href="/index.html" target="_blank" rel="noopener" class="btn-outline-gold">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>View Live Site</span>
+          </a>
+          <div class="admin-pill">
+            <span class="admin-avatar"><i class="fa-solid fa-user-shield"></i></span>
+            <div class="admin-meta">
+              <strong>Admin</strong>
+              <small>Website Manager</small>
+            </div>
+          </div>
+          <button type="button" id="logoutBtn" class="icon-btn danger-hover" title="Logout">
+            <i class="fa-solid fa-right-from-bracket"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Content Views -->
+      <main class="workspace">
+        <!-- VIEW A: DASHBOARD OVERVIEW -->
+        <section id="view-overview" class="view-panel">
+          <div class="welcome-head">
+            <div>
+              <h2>Welcome Back, Admin 👋</h2>
+              <p>Manage and update The Elite Stay PG &amp; Hostel website content safely from here.</p>
+            </div>
+            <button type="button" class="btn-gold" data-jump="home">
+              <i class="fa-solid fa-pen-to-square"></i> Edit Home Page
+            </button>
+          </div>
+
+          <!-- 4 Summary Cards -->
+          <div class="stat-cards">
+            <div class="pastel-card cream">
+              <div class="pastel-icon"><i class="fa-solid fa-layer-group"></i></div>
+              <div>
+                <strong id="statHomeSections">12</strong>
+                <span>Home Sections</span>
+              </div>
+            </div>
+            <div class="pastel-card blue">
+              <div class="pastel-icon"><i class="fa-solid fa-bed"></i></div>
+              <div>
+                <strong id="statRoomCount">4</strong>
+                <span>Home Room Cards</span>
+              </div>
+            </div>
+            <div class="pastel-card green">
+              <div class="pastel-icon"><i class="fa-solid fa-images"></i></div>
+              <div>
+                <strong id="statPhotoCount">15</strong>
+                <span>Home Images</span>
+              </div>
+            </div>
+            <div class="pastel-card violet">
+              <div class="pastel-icon"><i class="fa-solid fa-circle-question"></i></div>
+              <div>
+                <strong id="statFaqCount">4</strong>
+                <span>FAQs &amp; Nearby</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Website Sections Grid -->
+          <div class="panel-box">
+            <div class="panel-title-row">
+              <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
+              <span class="phase-badge">Phase 1: Home Page Active</span>
+            </div>
+
+            <div class="page-cards-grid">
+              <button type="button" class="page-shortcut active-card" data-jump="home">
+                <div class="ps-icon"><i class="fa-solid fa-house"></i></div>
+                <div class="ps-text">
+                  <strong>Home Page</strong>
+                  <small>Hero, Stats, Rooms, Facilities, About, Photos, Food, FAQs, Nearby &amp; CTA</small>
+                </div>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+              </button>
+
+              <button type="button" class="page-shortcut locked-card" data-jump="about">
+                <div class="ps-icon"><i class="fa-solid fa-circle-info"></i></div>
+                <div class="ps-text">
+                  <strong>About Page</strong>
+                  <small>Will unlock after Home section is marked Done</small>
+                </div>
+                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+              </button>
+
+              <button type="button" class="page-shortcut locked-card" data-jump="rooms">
+                <div class="ps-icon"><i class="fa-solid fa-bed"></i></div>
+                <div class="ps-text">
+                  <strong>Rooms Page</strong>
+                  <small>Will unlock after Home section is marked Done</small>
+                </div>
+                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+              </button>
+
+              <button type="button" class="page-shortcut locked-card" data-jump="facilities">
+                <div class="ps-icon"><i class="fa-solid fa-utensils"></i></div>
+                <div class="ps-text">
+                  <strong>Facilities Page</strong>
+                  <small>Will unlock after Home section is marked Done</small>
+                </div>
+                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+              </button>
+
+              <button type="button" class="page-shortcut locked-card" data-jump="gallery">
+                <div class="ps-icon"><i class="fa-solid fa-images"></i></div>
+                <div class="ps-text">
+                  <strong>Gallery Page</strong>
+                  <small>Will unlock after Home section is marked Done</small>
+                </div>
+                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+              </button>
+
+              <button type="button" class="page-shortcut locked-card" data-jump="contact">
+                <div class="ps-icon"><i class="fa-solid fa-envelope"></i></div>
+                <div class="ps-text">
+                  <strong>Contact Page</strong>
+                  <small>Will unlock after Home section is marked Done</small>
+                </div>
+                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="panel-box">
+            <div class="panel-title-row">
+              <h3><i class="fa-solid fa-bolt"></i> Quick Actions</h3>
+              <small id="lastUpdatedLabel" class="muted-text">Last synced: loading...</small>
+            </div>
+            <div class="quick-actions-row">
+              <button type="button" class="btn-gold" data-jump="home">
+                <i class="fa-solid fa-pen"></i> Edit Home Sections
+              </button>
+              <a href="/index.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Preview Home Page
+              </a>
+              <button type="button" class="btn-outline-light" data-jump="settings">
+                <i class="fa-solid fa-key"></i> Change Admin Password
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW B: HOME PAGE MANAGEMENT (SECTION BY SECTION) -->
+        <section id="view-home" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Home Page Management</h2>
+              <p>Har section ko alag se edit karein, photo upload/delete karein aur Save dabaye — turant website par live update hoga.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/index.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live Home
+              </a>
+              <button type="button" id="saveAllHomeBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <!-- Section Filter Tabs -->
+          <div id="homeSectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (12)</button>
+            <button type="button" class="pill-btn" data-sec-filter="hero">1. Hero Banner</button>
+            <button type="button" class="pill-btn" data-sec-filter="stats">2. Stats Strip</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomsSection">3. Room Cards</button>
+            <button type="button" class="pill-btn" data-sec-filter="facilitiesSection">4. Facilities</button>
+            <button type="button" class="pill-btn" data-sec-filter="aboutSection">5. About Section</button>
+            <button type="button" class="pill-btn" data-sec-filter="glimpseSection">6. Glimpse Photos</button>
+            <button type="button" class="pill-btn" data-sec-filter="communitySection">7. Community Strip</button>
+            <button type="button" class="pill-btn" data-sec-filter="foodSection">8. Food &amp; Dining</button>
+            <button type="button" class="pill-btn" data-sec-filter="faqSection">9. FAQs</button>
+            <button type="button" class="pill-btn" data-sec-filter="findUsSection">10. Find Us Map</button>
+            <button type="button" class="pill-btn" data-sec-filter="nearbySection">11. Nearby Cards</button>
+            <button type="button" class="pill-btn" data-sec-filter="ctaSection">12. Bottom CTA</button>
+          </div>
+
+          <!-- Section Cards Rendered Dynamically by admin.js -->
+          <div id="homeSectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->
+        <section id="view-upcoming" class="view-panel" hidden>
+          <div class="panel-box center-box">
+            <div class="upcoming-icon"><i class="fa-solid fa-layer-group"></i></div>
+            <h2 id="upcomingTitle">Coming Next</h2>
+            <p id="upcomingDesc">
+              Abhi Phase 1 me hum <strong>Home Page</strong> complete aur test kar rahe hain.
+              Jaise hi aap bolenge <em>"Home section is done"</em>, hum agla page start karenge!
+            </p>
+            <button type="button" class="btn-gold" data-jump="home">
+              <i class="fa-solid fa-arrow-left"></i> Go Back to Home Management
+            </button>
+          </div>
+        </section>
+
+        <!-- VIEW D: SETTINGS (CHANGE PASSWORD & HEALTH) -->
+        <section id="view-settings" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Settings Management</h2>
+              <p>Update admin password and check backend connection status.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <form id="changePwForm" class="panel-box">
+              <h3><i class="fa-solid fa-lock"></i> Change Admin Password</h3>
+              <p class="muted-text" style="margin-bottom:14px">
+                Aap kabhi bhi apna admin password yahan se badal sakte hain. Agar kabhi bhool jayein toh login screen par "Forgot Password" se Date of Birth verify karke reset kar sakte hain.
+              </p>
+
+              <div class="field-group">
+                <label for="curPw">Current Password</label>
+                <div class="password-wrap">
+                  <input id="curPw" type="password" required placeholder="Enter current password">
+                  <button type="button" class="eye-btn" data-toggle-pw="curPw"><i class="fa-solid fa-eye"></i></button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="newPw">New Password</label>
+                <div class="password-wrap">
+                  <input id="newPw" type="password" required minlength="6" placeholder="Minimum 6 characters">
+                  <button type="button" class="eye-btn" data-toggle-pw="newPw"><i class="fa-solid fa-eye"></i></button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="confirmNewPw">Confirm New Password</label>
+                <div class="password-wrap">
+                  <input id="confirmNewPw" type="password" required minlength="6" placeholder="Re-enter new password">
+                  <button type="button" class="eye-btn" data-toggle-pw="confirmNewPw"><i class="fa-solid fa-eye"></i></button>
+                </div>
+              </div>
+
+              <button type="submit" id="changePwBtn" class="btn-gold">
+                <i class="fa-solid fa-check"></i> Update Password
+              </button>
+            </form>
+
+            <div class="panel-box">
+              <h3><i class="fa-solid fa-server"></i> System &amp; Storage Health</h3>
+              <div class="info-list">
+                <div><span>Database</span><strong id="healthDbBadge" class="badge-ok">Checking...</strong></div>
+                <div><span>Image Storage</span><strong class="badge-ok">Supabase (website-media)</strong></div>
+                <div><span>Admin Access</span><strong>/admin &amp; Footer "User" link</strong></div>
+                <div><span>Domain Compatibility</span><strong>Vercel + Future .com.in Ready</strong></div>
+              </div>
+              <div style="margin-top:16px">
+                <button type="button" id="checkHealthBtn" class="btn-outline-gold">
+                  <i class="fa-solid fa-rotate"></i> Re-check Connection
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Bar (Matches Reference Mockup) -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile admin navigation">
+      <button type="button" class="mb-item active" data-nav="overview"><i class="fa-solid fa-house-laptop"></i><span>Dashboard</span></button>
+      <button type="button" class="mb-item" data-nav="home"><i class="fa-solid fa-house"></i><span>Home</span></button>
+      <button type="button" class="mb-item" data-nav="rooms"><i class="fa-solid fa-bed"></i><span>Rooms</span></button>
+      <button type="button" class="mb-item" data-nav="gallery"><i class="fa-solid fa-images"></i><span>Gallery</span></button>
+      <button type="button" class="mb-item" data-nav="settings"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
+    </nav>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Admin Logic -->
+  <script src="/admin/js/admin.js"></script>
+</body>
+</html>

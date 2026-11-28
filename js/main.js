@@ -44,7 +44,15 @@ const menuToggle = document.querySelector(".menu-toggle");
 const navLinks = document.querySelector(".nav-links");
 if(menuToggle && navLinks){menuToggle.addEventListener("click",()=>{const open=navLinks.classList.toggle("open");menuToggle.setAttribute("aria-expanded",String(open));});navLinks.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{navLinks.classList.remove("open");menuToggle.setAttribute("aria-expanded","false")}));}
 
-document.querySelectorAll(".faq-question").forEach(btn=>btn.addEventListener("click",()=>{const item=btn.closest(".faq-item");item.classList.toggle("open");btn.setAttribute("aria-expanded",String(item.classList.contains("open")));}));
+document.addEventListener("click", e => {
+  const faqBtn = e.target.closest(".faq-question");
+  if (faqBtn) {
+    const item = faqBtn.closest(".faq-item");
+    if (!item) return;
+    item.classList.toggle("open");
+    faqBtn.setAttribute("aria-expanded", String(item.classList.contains("open")));
+  }
+});
 
 document.querySelectorAll("[data-room-filter]").forEach(btn=>btn.addEventListener("click",()=>{const filter=btn.dataset.roomFilter;document.querySelectorAll("[data-room-filter]").forEach(b=>b.classList.toggle("active",b===btn));document.querySelectorAll("[data-room-card]").forEach(card=>{card.hidden=filter!=="all" && card.dataset.roomCard!==filter;});}));
 
@@ -87,16 +95,16 @@ function closeRoomDetailsModal() {
   document.body.classList.remove("modal-open");
 }
 
-if (modalBackdrop) {
-  document.querySelectorAll("[data-room-details]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const roomName = btn.dataset.roomDetails || btn.closest("[data-room-card]")?.querySelector("h3")?.textContent || "Room";
-      const slug = roomName.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-      sessionStorage.setItem("eliteStaySelectedRoom", roomName);
-      location.href = `property.html?room=${encodeURIComponent(slug)}`;
-    });
-  });
+document.addEventListener("click", event => {
+  const btn = event.target.closest("[data-room-details]");
+  if (!btn) return;
+  const roomName = btn.dataset.roomDetails || btn.closest("[data-room-card]")?.querySelector("h3")?.textContent || "Room";
+  const slug = roomName.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+  sessionStorage.setItem("eliteStaySelectedRoom", roomName);
+  location.href = `property.html?room=${encodeURIComponent(slug)}`;
+});
 
+if (modalBackdrop) {
   modalBackdrop.querySelectorAll("[data-modal-close]").forEach(button => {
     button.addEventListener("click", closeRoomDetailsModal);
   });
@@ -136,16 +144,22 @@ document.querySelectorAll("[data-room-card]").forEach(card => {
   const title = card.querySelector("h3")?.textContent.trim();
   const images = ROOM_MEDIA[title];
   const img = card.querySelector(".card-image img");
-  if (!images || !img) return;
+  if (!images || !img || img.dataset.cmsManaged === "1") return;
   let index = images.indexOf(img.src) >= 0 ? images.indexOf(img.src) : 0;
   img.src = images[index];
   img.dataset.roomAutoImage = "true";
-  setInterval(() => {
+  const timer = setInterval(() => {
+    const liveImg = card.querySelector(".card-image img");
+    if (!liveImg || liveImg.dataset.cmsManaged === "1") {
+      clearInterval(timer);
+      return;
+    }
     index = (index + 1) % images.length;
-    img.classList.add("room-image-fade");
+    liveImg.classList.add("room-image-fade");
     setTimeout(() => {
-      img.src = images[index];
-      img.classList.remove("room-image-fade");
+      if (liveImg.dataset.cmsManaged === "1") return;
+      liveImg.src = images[index];
+      liveImg.classList.remove("room-image-fade");
     }, 180);
   }, 5000);
 });
@@ -322,17 +336,18 @@ function openRoomEnquiry(roomName = "", roomPrice = "") {
 
 window.openRoomEnquiry = openRoomEnquiry;
 
-document.querySelectorAll("[data-room-submit]").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const roomName = btn.dataset.roomSubmit || "";
-    const priceMap = {
-      "4 Seater Room": "₹10,000–₹11,000",
-      "3 Seater Room": "₹12,000–₹15,000",
-      "2 Seater Room": "₹16,000–₹20,000",
-      "1 Seater Room": "₹30,000–₹31,000"
-    };
-    openRoomEnquiry(roomName, priceMap[roomName] || "");
-  });
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-room-submit]");
+  if (!btn) return;
+  const roomName = btn.dataset.roomSubmit || btn.closest("[data-room-card]")?.querySelector("h3")?.textContent?.trim() || "";
+  const priceMap = {
+    "4 Seater Room": "₹10,000–₹11,000",
+    "3 Seater Room": "₹12,000–₹15,000",
+    "2 Seater Room": "₹16,000–₹20,000",
+    "1 Seater Room": "₹30,000–₹31,000"
+  };
+  const livePrice = btn.dataset.roomPrice || priceMap[roomName] || "";
+  openRoomEnquiry(roomName, livePrice);
 });
 
 inquiryModal.querySelector("[data-inquiry-close]")?.addEventListener("click", closeInquiry);
