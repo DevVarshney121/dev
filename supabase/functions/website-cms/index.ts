@@ -456,15 +456,24 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 6. GET HOME PAGE CONTENT (Public - used by index.html and Dashboard)
-    if (req.method === "GET" && route === "home") {
+    const ALLOWED_PAGE_KEYS = new Set(["home", "about", "rooms", "facilities", "gallery", "contact"]);
+
+    // 6. GET WEBSITE PAGE CONTENT (Public - supports route=home or route=page&key=about)
+    if (req.method === "GET" && (route === "home" || route === "page")) {
+      const pageKey = route === "home"
+        ? "home"
+        : String(url.searchParams.get("key") || "home").toLowerCase().trim();
+      if (!ALLOWED_PAGE_KEYS.has(pageKey)) {
+        return jsonResponse({ ok: false, error: "Invalid page key." }, 400);
+      }
+
       const { data, error } = await supabaseAdmin
         .from("cms_pages")
         .select("page_key, title, content, updated_at")
-        .eq("page_key", "home")
+        .eq("page_key", pageKey)
         .single();
       if (error || !data) {
-        return jsonResponse({ ok: false, error: error?.message || "Home content not found." }, 404);
+        return jsonResponse({ ok: false, error: error?.message || "Page content not found." }, 404);
       }
       return jsonResponse({
         ok: true,
@@ -475,10 +484,17 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 7. SAVE HOME PAGE CONTENT (Admin-only - supports full content or single section merge)
-    if (req.method === "POST" && route === "home") {
+    // 7. SAVE WEBSITE PAGE CONTENT (Admin-only - supports full content or single section merge)
+    if (req.method === "POST" && (route === "home" || route === "page")) {
       const check = await requireAdmin(req);
       if (!check.ok) return check.res;
+
+      const pageKey = route === "home"
+        ? "home"
+        : String(url.searchParams.get("key") || "home").toLowerCase().trim();
+      if (!ALLOWED_PAGE_KEYS.has(pageKey)) {
+        return jsonResponse({ ok: false, error: "Invalid page key." }, 400);
+      }
 
       const body = await req.json().catch(() => ({}));
       const sectionKey = typeof body?.sectionKey === "string" ? body.sectionKey.trim() : "";
@@ -486,10 +502,10 @@ Deno.serve(async (req: Request) => {
       const { data: existingRow, error: fetchErr } = await supabaseAdmin
         .from("cms_pages")
         .select("content")
-        .eq("page_key", "home")
+        .eq("page_key", pageKey)
         .single();
       if (fetchErr || !existingRow) {
-        return jsonResponse({ ok: false, error: "Existing home content not found." }, 404);
+        return jsonResponse({ ok: false, error: "Existing page content not found." }, 404);
       }
 
       let nextContent = existingRow.content || {};
@@ -511,7 +527,7 @@ Deno.serve(async (req: Request) => {
       const { data: updatedRow, error: updateErr } = await supabaseAdmin
         .from("cms_pages")
         .update({ content: nextContent, updated_at: nowIso })
-        .eq("page_key", "home")
+        .eq("page_key", pageKey)
         .select("content, updated_at")
         .single();
 
@@ -521,6 +537,7 @@ Deno.serve(async (req: Request) => {
 
       return jsonResponse({
         ok: true,
+        page: pageKey,
         content: updatedRow.content,
         updatedAt: updatedRow.updated_at,
       });

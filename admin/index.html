@@ -128,8 +128,8 @@
         <button type="button" class="nav-item" data-nav="home">
           <i class="fa-solid fa-house"></i><span>Home</span>
         </button>
-        <button type="button" class="nav-item upcoming" data-nav="about">
-          <i class="fa-solid fa-circle-info"></i><span>About</span><em class="soon-tag">Soon</em>
+        <button type="button" class="nav-item" data-nav="about">
+          <i class="fa-solid fa-circle-info"></i><span>About</span>
         </button>
         <button type="button" class="nav-item upcoming" data-nav="rooms">
           <i class="fa-solid fa-bed"></i><span>Rooms</span><em class="soon-tag">Soon</em>
@@ -241,7 +241,7 @@
           <div class="panel-box">
             <div class="panel-title-row">
               <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
-              <span class="phase-badge">Phase 1: Home Page Active</span>
+              <span class="phase-badge">Phase 2: Home &amp; About Active</span>
             </div>
 
             <div class="page-cards-grid">
@@ -254,13 +254,13 @@
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
-              <button type="button" class="page-shortcut locked-card" data-jump="about">
+              <button type="button" class="page-shortcut active-card" data-jump="about">
                 <div class="ps-icon"><i class="fa-solid fa-circle-info"></i></div>
                 <div class="ps-text">
                   <strong>About Page</strong>
-                  <small>Will unlock after Home section is marked Done</small>
+                  <small>Hero, Story, Approach, Routine, Checklist, Steps, Neighbourhood &amp; FAQs</small>
                 </div>
-                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
               <button type="button" class="page-shortcut locked-card" data-jump="rooms">
@@ -357,6 +357,42 @@
 
           <!-- Section Cards Rendered Dynamically by admin.js -->
           <div id="homeSectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW B2: ABOUT PAGE MANAGEMENT (SECTION BY SECTION) -->
+        <section id="view-about" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>About Page Management</h2>
+              <p>About page ke har section ko edit karein, photo upload/delete karein aur Save dabaye — turant website par live update hoga.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/about.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live About
+              </a>
+              <button type="button" id="saveAllAboutBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <div id="aboutSectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (12)</button>
+            <button type="button" class="pill-btn" data-sec-filter="hero">1. Hero Banner</button>
+            <button type="button" class="pill-btn" data-sec-filter="storySection">2. Our Story</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomsHeaderSection">3. Rooms Header</button>
+            <button type="button" class="pill-btn" data-sec-filter="approachSection">4. Our Approach</button>
+            <button type="button" class="pill-btn" data-sec-filter="routineSection">5. Routine Cards</button>
+            <button type="button" class="pill-btn" data-sec-filter="experienceSection">6. Beyond Room</button>
+            <button type="button" class="pill-btn" data-sec-filter="processSection">7. Move-In Steps</button>
+            <button type="button" class="pill-btn" data-sec-filter="neighbourhoodSection">8. Neighbourhood</button>
+            <button type="button" class="pill-btn" data-sec-filter="faqSection">9. FAQs</button>
+            <button type="button" class="pill-btn" data-sec-filter="galleryStripSection">10. Living Photos</button>
+            <button type="button" class="pill-btn" data-sec-filter="locationSection">11. Location Map</button>
+            <button type="button" class="pill-btn" data-sec-filter="ctaSection">12. Bottom CTA</button>
+          </div>
+
+          <div id="aboutSectionsContainer" class="sections-stack"></div>
         </section>
 
         <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->

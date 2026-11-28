@@ -14,9 +14,11 @@ Ye guide isliye banayi gayi hai taaki aapko (bina coding knowledge ke bhi) hames
   - `api/_lib/cms-proxy.js` — Supabase Edge Function se connect aur login cookie handle karta hai
   - `api/auth.js` — Login, Logout, Forgot Password (DOB check), Change Password
   - `api/home.js` — Home page ka data database se lana aur save karna
+  - `api/page.js` — Sabhi pages (`home`, `about`, etc.) ka content read/save karna
   - `api/media.js` — Photos Supabase Storage (`website-media`) me upload aur delete karna
   - `api/health.js` — Check karta hai ki backend & database connected hain
-- `js/home-cms.js` — `index.html` khulte hi `/api/home` se live data lakar page update karta hai
+- `js/home-cms.js` — Home page aur Room cards ko sabhi pages par live update karta hai
+- `js/about-cms.js` — `about.html` khulte hi `/api/page?key=about` se live data update karta hai
 - `supabase/` — Database reference files
   - `supabase/schema.sql` — Database tables (`cms_admin_auth`, `cms_pages`, `cms_media_assets`) ki list
   - `supabase/functions/website-cms/index.ts` — Supabase cloud par chalne wala backend logic

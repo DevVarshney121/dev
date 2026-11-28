@@ -440,7 +440,9 @@
     } catch {
       // Offline / network fallback keeps default HTML
     } finally {
-      document.documentElement.classList.remove("cms-hydrating");
+      if (!document.body.classList.contains("page-about")) {
+        document.documentElement.classList.remove("cms-hydrating");
+      }
     }
   }
 
