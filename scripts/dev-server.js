@@ -46,6 +46,10 @@ const server = http.createServer(async (req, res) => {
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self' https://cdnjs.cloudflare.com data:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https://jcsmsvccjfsjsnvwiffy.supabase.co https://formspree.io https://*.formspree.io https://cdnjs.cloudflare.com; frame-src 'self' https://maps.google.com https://www.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://formspree.io https://*.formspree.io",
+  );
   enhanceResponse(res);
   const urlObj = new URL(req.url, `http://localhost:${PORT}`);
   let reqPath = decodeURIComponent(urlObj.pathname);

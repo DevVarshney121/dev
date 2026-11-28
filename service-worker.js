@@ -1,4 +1,4 @@
-const CACHE_NAME = "elite-stay-pg-v14";
+const CACHE_NAME = "elite-stay-pg-v15";
 
 const FILES_TO_CACHE = [
   "./",
@@ -25,7 +25,7 @@ const FILES_TO_CACHE = [
 self.addEventListener("install", event => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(FILES_TO_CACHE))
+    caches.open(CACHE_NAME).then(cache => cache.addAll(FILES_TO_CACHE)).catch(() => {})
   );
 });
 
@@ -41,13 +41,14 @@ self.addEventListener("activate", event => {
   );
 });
 
-// Network-First strategy for pages/assets, aur /api/ + /admin/ ko kabhi cache nahi karna
-// taaki Admin Dashboard se kiye gaye updates turant visitors ko dikhein.
+// Network-First strategy ONLY for same-origin website pages/assets.
+// Cross-origin CDNs (FontAwesome, Supabase, Formspree), /api/, aur /admin/ browser directly load karega.
 self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
 
   if (
     event.request.method !== "GET" ||
+    url.origin !== self.location.origin ||
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/admin")
   ) {
@@ -55,14 +56,18 @@ self.addEventListener("fetch", event => {
   }
 
   event.respondWith(
-    fetch(event.request)
-      .then(networkResponse => {
-        if (networkResponse && networkResponse.status === 200 && url.origin === self.location.origin) {
+    (async () => {
+      try {
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && networkResponse.status === 200) {
           const copy = networkResponse.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy)).catch(() => {});
         }
         return networkResponse;
-      })
-      .catch(() => caches.match(event.request))
+      } catch {
+        const cached = await caches.match(event.request);
+        return cached || Response.error();
+      }
+    })()
   );
 });
