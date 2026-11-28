@@ -19,6 +19,7 @@ Ye guide isliye banayi gayi hai taaki aapko (bina coding knowledge ke bhi) hames
   - `api/health.js` — Check karta hai ki backend & database connected hain
 - `js/home-cms.js` — Home page aur Room cards ko sabhi pages par live update karta hai
 - `js/about-cms.js` — `about.html` khulte hi `/api/page?key=about` se live data update karta hai
+- `js/rooms-cms.js` — `rooms.html` khulte hi `/api/page?key=rooms` se live data update karta hai
 - `supabase/` — Database reference files
   - `supabase/schema.sql` — Database tables (`cms_admin_auth`, `cms_pages`, `cms_media_assets`) ki list
   - `supabase/functions/website-cms/index.ts` — Supabase cloud par chalne wala backend logic

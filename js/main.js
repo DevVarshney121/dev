@@ -201,27 +201,39 @@ if (propertyRoot) {
     };
 
     let cmsContent = null;
+    let roomsCmsContent = null;
     try {
-      const json = window.__homeCmsFetch
-        ? await window.__homeCmsFetch
-        : await fetch(`/api/home?_t=${Date.now()}`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null));
-      if (json && json.ok && json.content) cmsContent = json.content;
+      const [homeJson, roomsJson] = await Promise.all([
+        window.__homeCmsFetch
+          ? window.__homeCmsFetch
+          : fetch(`/api/home?_t=${Date.now()}`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
+        window.__roomsCmsFetch
+          ? window.__roomsCmsFetch
+          : fetch(`/api/page?key=rooms&_t=${Date.now()}`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
+      ]);
+      if (homeJson && homeJson.ok && homeJson.content) cmsContent = homeJson.content;
+      if (roomsJson && roomsJson.ok && roomsJson.content) roomsCmsContent = roomsJson.content;
     } catch {}
 
     const cmsCards = Array.isArray(cmsContent?.roomsSection?.cards) ? cmsContent.roomsSection.cards : [];
     const slugifyTitle = t => String(t || "").toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     const cmsRoom = cmsCards.find(c => (c.slug || slugifyTitle(c.title)) === requested);
+    const detailCards = Array.isArray(roomsCmsContent?.roomDetailsSection?.rooms) ? roomsCmsContent.roomDetailsSection.rooms : [];
+    const cmsDetail = detailCards.find(d => (d.slug || slugifyTitle(d.name)) === requested);
 
     const baseRoom = roomBySlug[requested] || roomBySlug["4-seater-room"];
-    const room = cmsRoom ? {
-      name: cmsRoom.title || baseRoom.name,
-      price: cmsRoom.price !== undefined ? cmsRoom.price : baseRoom.price,
-      priceUnit: cmsRoom.priceUnit || "/ month",
-      type: cmsRoom.filterKey ? (cmsRoom.filterKey === "1" ? "Private room (1 Seater)" : `Shared room (${cmsRoom.filterKey} Seater)`) : baseRoom.type,
-      furnishing: baseRoom.furnishing,
-      preference: baseRoom.preference,
-      description: baseRoom.description
-    } : { ...baseRoom, priceUnit: "/ month" };
+    const room = {
+      name: cmsRoom?.title || cmsDetail?.name || baseRoom.name,
+      price: cmsRoom && cmsRoom.price !== undefined ? cmsRoom.price : baseRoom.price,
+      priceUnit: cmsRoom?.priceUnit || "/ month",
+      type: cmsDetail?.type || (cmsRoom?.filterKey ? (cmsRoom.filterKey === "1" ? "Private room (1 Seater)" : `Shared room (${cmsRoom.filterKey} Seater)`) : baseRoom.type),
+      furnishing: cmsDetail?.furnishing || baseRoom.furnishing,
+      cooling: cmsDetail?.cooling || "AC",
+      washroom: cmsDetail?.washroom || "Attached Washroom",
+      preference: cmsDetail?.preference || baseRoom.preference,
+      description: cmsDetail?.description || baseRoom.description,
+      videoUrl: cmsDetail?.videoUrl !== undefined ? cmsDetail.videoUrl : (ROOM_VIDEOS[baseRoom.name] || "")
+    };
 
     // Gallery images: updated cover image sabse pehle + extra detail photos bhi intact rahein
     const gallery = propertyRoot.querySelector("[data-property-gallery]");
@@ -254,6 +266,18 @@ if (propertyRoot) {
     propertyRoot.querySelector("[data-property-furnishing]").textContent = room.furnishing;
     propertyRoot.querySelector("[data-property-preference]").textContent = room.preference;
     propertyRoot.querySelector("[data-property-description]").textContent = room.description;
+    propertyRoot.querySelectorAll(".property-meta > div").forEach(row => {
+      const label = row.querySelector("strong")?.textContent?.trim();
+      const valEl = row.querySelector("span");
+      if (label === "Cooling" && valEl) valEl.textContent = room.cooling;
+      if (label === "Washroom" && valEl) valEl.textContent = room.washroom;
+    });
+
+    const amenitiesWrap = propertyRoot.querySelector(".property-amenities");
+    const liveAmenities = roomsCmsContent?.roomDetailsSection?.amenities;
+    if (amenitiesWrap && Array.isArray(liveAmenities)) {
+      amenitiesWrap.innerHTML = liveAmenities.map(a => `<div>${a}</div>`).join("");
+    }
 
     const breakdown = propertyRoot.querySelector("[data-property-breakdown]");
     if (breakdown) breakdown.innerHTML = commonBreakdown.map(card=>`<article class="property-breakdown-card"><div class="property-breakdown-icon">${card.icon}</div><h3>${card.title}</h3><ul>${card.items.map(item=>`<li>${item}</li>`).join("")}</ul></article>`).join("");
@@ -266,12 +290,12 @@ if (propertyRoot) {
 
     const videoWrap = propertyRoot.querySelector("[data-property-video]");
     const videoTitle = propertyRoot.querySelector("[data-property-video-title]");
-    const videoSrc = ROOM_VIDEOS[room.name] || "";
+    const videoSrc = String(room.videoUrl || "").trim();
     if (videoTitle) videoTitle.textContent = `${room.name} Video`;
     if (videoWrap) {
       videoWrap.innerHTML = videoSrc
         ? `<video controls playsinline preload="metadata" poster="${images[0] || ""}"><source src="${videoSrc}" type="video/mp4">Your browser does not support the video tag.</video>`
-        : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${room.name} Video</strong><small>Add this room’s separate video URL in <code>ROOM_VIDEOS</code> inside <code>js/main.js</code>.</small></div>`;
+        : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${room.name} Video</strong><small>Admin Dashboard → Rooms → Details &amp; Videos me jaakar is room ka video upload ya link add karein.</small></div>`;
     }
 
     propertyRoot.querySelectorAll("[data-property-book]").forEach(btn=>btn.addEventListener("click",()=>{

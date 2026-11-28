@@ -440,7 +440,10 @@
     } catch {
       // Offline / network fallback keeps default HTML
     } finally {
-      if (!document.body.classList.contains("page-about")) {
+      if (
+        !document.body.classList.contains("page-about") &&
+        !document.body.classList.contains("page-rooms")
+      ) {
         document.documentElement.classList.remove("cms-hydrating");
       }
     }

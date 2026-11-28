@@ -131,8 +131,8 @@
         <button type="button" class="nav-item" data-nav="about">
           <i class="fa-solid fa-circle-info"></i><span>About</span>
         </button>
-        <button type="button" class="nav-item upcoming" data-nav="rooms">
-          <i class="fa-solid fa-bed"></i><span>Rooms</span><em class="soon-tag">Soon</em>
+        <button type="button" class="nav-item" data-nav="rooms">
+          <i class="fa-solid fa-bed"></i><span>Rooms</span>
         </button>
         <button type="button" class="nav-item upcoming" data-nav="facilities">
           <i class="fa-solid fa-utensils"></i><span>Facilities</span><em class="soon-tag">Soon</em>
@@ -241,7 +241,7 @@
           <div class="panel-box">
             <div class="panel-title-row">
               <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
-              <span class="phase-badge">Phase 2: Home &amp; About Active</span>
+              <span class="phase-badge">Phase 3: Home, About &amp; Rooms Active</span>
             </div>
 
             <div class="page-cards-grid">
@@ -263,13 +263,13 @@
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
-              <button type="button" class="page-shortcut locked-card" data-jump="rooms">
+              <button type="button" class="page-shortcut active-card" data-jump="rooms">
                 <div class="ps-icon"><i class="fa-solid fa-bed"></i></div>
                 <div class="ps-text">
                   <strong>Rooms Page</strong>
-                  <small>Will unlock after Home section is marked Done</small>
+                  <small>Room Cards, Details &amp; Videos, Breakdown, Comparison Table &amp; Checklists</small>
                 </div>
-                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
               <button type="button" class="page-shortcut locked-card" data-jump="facilities">
@@ -393,6 +393,41 @@
           </div>
 
           <div id="aboutSectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW B3: ROOMS & PROPERTY DETAILS MANAGEMENT -->
+        <section id="view-rooms" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Rooms &amp; Property Details Management</h2>
+              <p>Room cards, gallery photos, videos, comparison table aur features yahan se manage karein.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/rooms.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live Rooms
+              </a>
+              <button type="button" id="saveAllRoomsBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <div id="roomsSectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (11)</button>
+            <button type="button" class="pill-btn" data-sec-filter="hero">1. Hero Banner</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomsHeaderSection">2. Rooms Header</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomsSection">3. Room Cards (Synced)</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomDetailsSection">4. Details &amp; Videos</button>
+            <button type="button" class="pill-btn" data-sec-filter="galleryStripSection">5. Room Gallery</button>
+            <button type="button" class="pill-btn" data-sec-filter="checkFeaturesSection">6. Quick Checks</button>
+            <button type="button" class="pill-btn" data-sec-filter="breakdownSection">7. Breakdown</button>
+            <button type="button" class="pill-btn" data-sec-filter="compareSection">8. Compare Table</button>
+            <button type="button" class="pill-btn" data-sec-filter="insideRoomSection">9. Inside Room</button>
+            <button type="button" class="pill-btn" data-sec-filter="checklistSection">10. Checklists</button>
+            <button type="button" class="pill-btn" data-sec-filter="ctaSection">11. Bottom CTA</button>
+          </div>
+
+          <div id="roomsSectionsContainer" class="sections-stack"></div>
         </section>
 
         <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->

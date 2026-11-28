@@ -27,6 +27,9 @@
   window.__homeCmsFetch = fetch("/api/home?_t=" + Date.now(), { cache: "no-store" })
     .then(function (r) { return r.ok ? r.json() : null; })
     .catch(function () { return null; });
+  window.__roomsCmsFetch = fetch("/api/page?key=rooms&_t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; });
   setTimeout(function () {
     document.documentElement.classList.remove("cms-hydrating");
   }, 2500);

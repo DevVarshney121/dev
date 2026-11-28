@@ -17,12 +17,15 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
-      html.cms-hydrating body.page-rooms .rooms-grid { opacity: 0; }
-      body.page-rooms .rooms-grid { transition: opacity 0.14s ease; }
+      html.cms-hydrating body.page-rooms > section { opacity: 0; }
+      body.page-rooms > section { transition: opacity 0.14s ease; }
     </style>
     <script>
       document.documentElement.classList.add("cms-hydrating");
       window.__homeCmsFetch = fetch("/api/home?_t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+      window.__roomsCmsFetch = fetch("/api/page?key=rooms&_t=" + Date.now(), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
       setTimeout(function () {
@@ -513,6 +516,7 @@
     </div>
     <script src="js/main.js"></script>
     <script src="js/home-cms.js"></script>
+    <script src="js/rooms-cms.js"></script>
 </body>
 
 </html>

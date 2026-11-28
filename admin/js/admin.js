@@ -18,9 +18,10 @@
   const pagesState = {
     home: null,
     about: null,
+    rooms: null,
   };
   let activeNavView = "overview";
-  const sectionFilterByPage = { home: "all", about: "all" };
+  const sectionFilterByPage = { home: "all", about: "all", rooms: "all" };
   const collapsedSections = new Set();
 
   // ==========================================================================
@@ -156,7 +157,12 @@
   async function openDashboard() {
     authScreen.hidden = true;
     dashboardShell.hidden = false;
-    await Promise.all([loadPageData("home"), loadPageData("about"), checkSystemHealth()]);
+    await Promise.all([
+      loadPageData("home"),
+      loadPageData("about"),
+      loadPageData("rooms"),
+      checkSystemHealth(),
+    ]);
   }
 
   loginForm?.addEventListener("submit", async (e) => {
@@ -272,7 +278,6 @@
   // 3. NAVIGATION, MOBILE DRAWER & SECTION SEARCH
   // ==========================================================================
   const UPCOMING_LABELS = {
-    rooms: "Rooms & Property Details Management",
     facilities: "Facilities & Weekly Menu Management",
     gallery: "Gallery Management",
     contact: "Contact & Inquiries Management",
@@ -293,6 +298,8 @@
       $("#view-home").hidden = false;
     } else if (navKey === "about") {
       $("#view-about").hidden = false;
+    } else if (navKey === "rooms") {
+      $("#view-rooms").hidden = false;
     } else if (navKey === "settings") {
       $("#view-settings").hidden = false;
     } else {
@@ -319,16 +326,17 @@
 
   $("#sectionSearch")?.addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
-    const targetPage = activeNavView === "about" ? "about" : "home";
+    const targetPage =
+      activeNavView === "about" || activeNavView === "rooms" ? activeNavView : "home";
     if (query) {
-      if (activeNavView !== "about") switchView("home");
+      if (targetPage === "home" && activeNavView !== "home") switchView("home");
       sectionFilterByPage[targetPage] = "all";
-      const pillsRoot = targetPage === "about" ? $("#aboutSectionPills") : $("#homeSectionPills");
+      const pillsRoot = pageConfigs[targetPage]?.pills();
       $$(".pill-btn", pillsRoot).forEach((b) =>
         b.classList.toggle("active", b.dataset.secFilter === "all"),
       );
     }
-    const secRoot = targetPage === "about" ? $("#aboutSectionsContainer") : $("#homeSectionsContainer");
+    const secRoot = pageConfigs[targetPage]?.container();
     $$(".editor-section", secRoot).forEach((sec) => {
       const text = (sec.dataset.secTitle + " " + sec.dataset.secKey).toLowerCase();
       sec.hidden = Boolean(query) && !text.includes(query);
@@ -380,6 +388,9 @@
 
   async function uploadImageFile(file, pageKey, sectionKey) {
     const readyFile = await optimizeImageIfNeeded(file);
+    if (readyFile.size > 4.2 * 1024 * 1024) {
+      throw new Error("File 4.2 MB se badi hai — kripya chhoti file chunein ya link paste karein.");
+    }
     const fd = new FormData();
     fd.append("file", readyFile);
     fd.append("pageKey", pageKey || "home");
@@ -425,6 +436,13 @@
       label: "About",
       buildSections: buildAboutSections,
     },
+    rooms: {
+      container: () => $("#roomsSectionsContainer"),
+      pills: () => $("#roomsSectionPills"),
+      saveAllBtn: () => $("#saveAllRoomsBtn"),
+      label: "Rooms",
+      buildSections: buildRoomsSections,
+    },
   };
 
   async function loadPageData(pageKey) {
@@ -453,7 +471,7 @@
       (homeData.faqSection?.items || []).length +
       (homeData.nearbySection?.cards || []).length;
 
-    $("#statHomeSections").textContent = "24";
+    $("#statHomeSections").textContent = "35";
     $("#statRoomCount").textContent = String(roomsCount);
     $("#statPhotoCount").textContent = String(photosCount);
     $("#statFaqCount").textContent = String(faqsAndNearby);
@@ -522,24 +540,59 @@
             .filter(Boolean);
         }
       }
+    } else if (pageKey === "rooms") {
+      if (!fromTextToArray) {
+        if (data.hero) data.hero.pointsText = (data.hero.points || []).join(", ");
+        if (data.roomDetailsSection) {
+          data.roomDetailsSection.amenitiesText = (data.roomDetailsSection.amenities || []).join("\n");
+        }
+        (data.breakdownSection?.cards || []).forEach((c) => {
+          c.itemsText = (c.items || []).join("\n");
+        });
+      } else {
+        if (data.hero && typeof data.hero.pointsText === "string") {
+          data.hero.points = data.hero.pointsText.split(",").map((s) => s.trim()).filter(Boolean);
+        }
+        if (data.roomDetailsSection && typeof data.roomDetailsSection.amenitiesText === "string") {
+          data.roomDetailsSection.amenities = data.roomDetailsSection.amenitiesText
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean);
+        }
+        (data.roomDetailsSection?.rooms || []).forEach((r) => {
+          if (r.name) r.slug = slugify(r.name);
+        });
+        (data.breakdownSection?.cards || []).forEach((c) => {
+          if (typeof c.itemsText === "string") {
+            c.items = c.itemsText.split("\n").map((s) => s.trim()).filter(Boolean);
+          }
+        });
+      }
     }
   }
 
   function flushDomInputsIntoState(pageKey) {
     const container = pageConfigs[pageKey]?.container();
     if (!pagesState[pageKey] || !container) return;
+    let touchedHome = pageKey === "home";
     $$("[data-bind]", container).forEach((el) => {
-      setAt(pageKey, el.dataset.bind, el.value);
+      const target = el.closest("[data-target-page]")?.dataset.targetPage || pageKey;
+      if (target === "home") touchedHome = true;
+      setAt(target, el.dataset.bind, el.value);
     });
     $$("[data-bind-bool]", container).forEach((el) => {
-      setAt(pageKey, el.dataset.bindBool, el.value === "true");
+      const target = el.closest("[data-target-page]")?.dataset.targetPage || pageKey;
+      if (target === "home") touchedHome = true;
+      setAt(target, el.dataset.bindBool, el.value === "true");
     });
     syncDerivedTextFields(pageKey, true);
+    if (touchedHome && pageKey !== "home") syncDerivedTextFields("home", true);
   }
 
-  async function savePageSection(pageKey, sectionKey, btnEl) {
+  async function savePageSection(pageKey, sectionKey, btnEl, opts = {}) {
     if (!pagesState[pageKey]) return;
-    flushDomInputsIntoState(pageKey);
+    const flushFrom = opts.flushFromPage || pageKey;
+    flushDomInputsIntoState(flushFrom);
     const orig = btnEl ? btnEl.innerHTML : "";
     if (btnEl) {
       btnEl.disabled = true;
@@ -554,7 +607,16 @@
         }),
       });
       pagesState[pageKey] = res.content;
-      if (pageKey === "home") updateOverviewStats(res.updatedAt);
+      if (pageKey === "home") {
+        updateOverviewStats(res.updatedAt);
+        if (sectionKey === "roomsSection") {
+          renderPageEditor("home");
+          if (pagesState.about) renderPageEditor("about");
+          if (pagesState.rooms) renderPageEditor("rooms");
+        }
+      } else if (flushFrom !== pageKey && pagesState[flushFrom]) {
+        renderPageEditor(flushFrom);
+      }
       showToast(`Saved & updated on live ${pageConfigs[pageKey].label} page!`);
     } catch (err) {
       showToast(err.message, "error");
@@ -580,7 +642,21 @@
         body: JSON.stringify({ content: pagesState[pageKey] }),
       });
       pagesState[pageKey] = res.content;
-      if (pageKey === "home") updateOverviewStats(res.updatedAt);
+      if (pageKey === "rooms" && pagesState.home?.roomsSection) {
+        const homeRes = await apiJson(`/api/page?key=home`, {
+          method: "POST",
+          body: JSON.stringify({
+            sectionKey: "roomsSection",
+            sectionData: pagesState.home.roomsSection,
+          }),
+        });
+        pagesState.home = homeRes.content;
+        updateOverviewStats(homeRes.updatedAt);
+        renderPageEditor("home");
+        if (pagesState.about) renderPageEditor("about");
+      } else if (pageKey === "home") {
+        updateOverviewStats(res.updatedAt);
+      }
       showToast(`All ${pageConfigs[pageKey].label} sections saved & live!`);
     } catch (err) {
       showToast(err.message, "error");
@@ -632,10 +708,33 @@
     </div>`;
   }
 
-  function sectionWrapper(pageKey, num, key, title, subtitle, innerHtml) {
+  function videoUploadField(pageKey, label, path, sectionKey, full = true) {
+    const currentUrl = getAt(pageKey, path) || "";
+    return `<div class="field-group ${full ? "full" : ""}">
+      <label>${esc(label)}</label>
+      <div class="image-upload-row">
+        <div class="img-empty-box"><i class="fa-solid fa-video"></i></div>
+        <div class="img-controls">
+          <input type="text" data-bind="${esc(path)}" value="${esc(currentUrl)}" placeholder="MP4 URL or upload video (< 4 MB)">
+          <div class="img-btn-row">
+            <label class="btn-sm" style="cursor:pointer">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Upload MP4 Video
+              <input type="file" accept="video/mp4,video/*" hidden data-upload-path="${esc(path)}" data-upload-sec="${esc(sectionKey)}">
+            </label>
+            <button type="button" class="btn-danger-sm" data-clear-img="${esc(path)}">
+              <i class="fa-solid fa-trash"></i> Remove Video
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  function sectionWrapper(pageKey, num, key, title, subtitle, innerHtml, targetPage = "") {
     const collapseId = `${pageKey}:${key}`;
     const isCollapsed = collapsedSections.has(collapseId);
-    return `<article class="editor-section ${isCollapsed ? "collapsed" : ""}" data-sec-key="${esc(key)}" data-sec-title="${esc(title)}">
+    const targetAttr = targetPage ? `data-target-page="${esc(targetPage)}"` : "";
+    return `<article class="editor-section ${isCollapsed ? "collapsed" : ""}" data-sec-key="${esc(key)}" data-sec-title="${esc(title)}" ${targetAttr}>
       <div class="editor-sec-head">
         <div class="editor-sec-title">
           <span class="sec-num">${num}</span>
@@ -729,14 +828,35 @@
     checklistItem: () => ({ title: "New Check Point", description: "Important detail to verify before move-in." }),
     processStep: () => ({ stepNumber: "05", title: "New Step", description: "Describe this move-in step." }),
     neighbourhoodItem: () => ({ icon: "⌖", title: "New Area Benefit", description: "Short description about location." }),
+    roomDetail: () => ({
+      slug: "new-room",
+      name: "New Room",
+      type: "Shared room",
+      furnishing: "Fully Furnished",
+      cooling: "AC",
+      washroom: "Attached Washroom",
+      preference: "Balcony / Non-Balcony",
+      description: "Comfortable furnished accommodation with essential facilities.",
+      videoUrl: "",
+    }),
+    breakdownCard: () => ({ icon: "✦", title: "New Category", items: ["Feature item 1", "Feature item 2"] }),
+    compareRow: () => ({ feature: "New Feature", col4: "Included", col3: "Included", col2: "Included", col1: "Included" }),
+    checklistPair: () => ({ label: "New Item:", detail: "Details about this point." }),
   };
 
-  // Wire shared events for any configured page (Home, About, etc.)
+  // Wire shared events for any configured page (Home, About, Rooms, etc.)
   function wirePageEditor(pageKey) {
     const cfg = pageConfigs[pageKey];
     const container = cfg.container();
     const pills = cfg.pills();
     const saveAllBtn = cfg.saveAllBtn();
+
+    const targetOf = (el) => el?.closest("[data-target-page]")?.dataset.targetPage || pageKey;
+    const refreshAffected = (target) => {
+      renderPageEditor(pageKey);
+      if (target !== pageKey && pagesState[target]) renderPageEditor(target);
+      if (target === "home" && pageKey !== "rooms" && pagesState.rooms) renderPageEditor("rooms");
+    };
 
     pills?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-sec-filter]");
@@ -751,8 +871,9 @@
     container?.addEventListener("input", (e) => {
       const bindPath = e.target.dataset.bind;
       if (bindPath) {
-        setAt(pageKey, bindPath, e.target.value);
-        syncDerivedTextFields(pageKey, true);
+        const target = targetOf(e.target);
+        setAt(target, bindPath, e.target.value);
+        syncDerivedTextFields(target, true);
         const row = e.target.closest(".image-upload-row");
         const preview = row?.querySelector(".img-preview");
         const resolved = previewSrc(e.target.value);
@@ -762,26 +883,28 @@
 
     container?.addEventListener("change", async (e) => {
       if (e.target.dataset.bindBool) {
-        setAt(pageKey, e.target.dataset.bindBool, e.target.value === "true");
+        const target = targetOf(e.target);
+        setAt(target, e.target.dataset.bindBool, e.target.value === "true");
         return;
       }
 
       const uploadPath = e.target.dataset.uploadPath;
       if (uploadPath && e.target.files?.[0]) {
+        const target = targetOf(e.target);
         const file = e.target.files[0];
         const secKey = e.target.dataset.uploadSec || "general";
-        const oldUrl = getAt(pageKey, uploadPath);
+        const oldUrl = getAt(target, uploadPath);
         const labelEl = e.target.closest("label");
         const origHtml = labelEl.innerHTML;
 
         try {
           labelEl.style.pointerEvents = "none";
           labelEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Uploading...`;
-          const newUrl = await uploadImageFile(file, pageKey, secKey);
-          setAt(pageKey, uploadPath, newUrl);
+          const newUrl = await uploadImageFile(file, target, secKey);
+          setAt(target, uploadPath, newUrl);
           if (oldUrl && oldUrl !== newUrl) deleteSupabaseImageIfCloud(oldUrl);
-          renderPageEditor(pageKey);
-          showToast("Image uploaded! Ab 'Save Section' click karein.");
+          refreshAffected(target);
+          showToast("Uploaded! Ab 'Save Section' click karein.");
         } catch (err) {
           showToast(err.message, "error");
           labelEl.innerHTML = origHtml;
@@ -802,30 +925,33 @@
 
       const saveBtn = e.target.closest("[data-save-sec]");
       if (saveBtn) {
-        await savePageSection(pageKey, saveBtn.dataset.saveSec, saveBtn);
+        const target = targetOf(saveBtn);
+        await savePageSection(target, saveBtn.dataset.saveSec, saveBtn, { flushFromPage: pageKey });
         return;
       }
 
       const clearBtn = e.target.closest("[data-clear-img]");
       if (clearBtn) {
+        const target = targetOf(clearBtn);
         const path = clearBtn.dataset.clearImg;
-        const oldUrl = getAt(pageKey, path);
-        if (!confirm("Is image ko remove karna chahte hain?")) return;
+        const oldUrl = getAt(target, path);
+        if (!confirm("Kya aap is media file ko remove karna chahte hain?")) return;
         await deleteSupabaseImageIfCloud(oldUrl);
-        setAt(pageKey, path, "");
-        renderPageEditor(pageKey);
-        showToast("Image removed. 'Save Section' click karke confirm karein.");
+        setAt(target, path, "");
+        refreshAffected(target);
+        showToast("Removed. 'Save Section' click karke confirm karein.");
         return;
       }
 
       const addExtraBtn = e.target.closest("[data-add-extra-img]");
       if (addExtraBtn) {
+        const target = targetOf(addExtraBtn);
         const rIdx = Number(addExtraBtn.dataset.addExtraImg);
-        const card = pagesState[pageKey]?.roomsSection?.cards?.[rIdx];
+        const card = pagesState[target]?.roomsSection?.cards?.[rIdx];
         if (card) {
           if (!Array.isArray(card.extraImages)) card.extraImages = [];
           card.extraImages.push("images/3 Seater Room.jpeg");
-          renderPageEditor(pageKey);
+          refreshAffected(target);
           showToast("Detail photo slot added! Upload image aur 'Save Section' click karein.");
         }
         return;
@@ -833,15 +959,16 @@
 
       const remExtraBtn = e.target.closest("[data-remove-extra-img]");
       if (remExtraBtn) {
+        const target = targetOf(remExtraBtn);
         const rIdx = Number(remExtraBtn.dataset.removeExtraImg);
         const exIdx = Number(remExtraBtn.dataset.extraIdx);
-        const card = pagesState[pageKey]?.roomsSection?.cards?.[rIdx];
+        const card = pagesState[target]?.roomsSection?.cards?.[rIdx];
         if (card && Array.isArray(card.extraImages) && card.extraImages[exIdx] !== undefined) {
           if (!confirm("Is detail photo ko delete karna chahte hain?")) return;
           const oldUrl = card.extraImages[exIdx];
           await deleteSupabaseImageIfCloud(oldUrl);
           card.extraImages.splice(exIdx, 1);
-          renderPageEditor(pageKey);
+          refreshAffected(target);
           showToast("Detail photo removed! 'Save Section' click karke confirm karein.");
         }
         return;
@@ -849,12 +976,13 @@
 
       const addBtn = e.target.closest("[data-add-item]");
       if (addBtn) {
+        const target = targetOf(addBtn);
         const listPath = addBtn.dataset.addItem;
         const tpl = ITEM_TEMPLATES[addBtn.dataset.template];
-        const arr = getAt(pageKey, listPath);
+        const arr = getAt(target, listPath);
         if (Array.isArray(arr) && tpl) {
           arr.push(tpl());
-          renderPageEditor(pageKey);
+          refreshAffected(target);
           showToast("New item added! Details fill karke 'Save Section' click karein.");
         }
         return;
@@ -862,16 +990,17 @@
 
       const remBtn = e.target.closest("[data-remove-item]");
       if (remBtn) {
+        const target = targetOf(remBtn);
         const listPath = remBtn.dataset.removeItem;
         const idx = Number(remBtn.dataset.idx);
-        const arr = getAt(pageKey, listPath);
+        const arr = getAt(target, listPath);
         if (Array.isArray(arr) && arr[idx] !== undefined) {
           if (!confirm("Kya aap is item/card ko delete karna chahte hain?")) return;
           const removed = arr[idx];
           if (removed?.image) deleteSupabaseImageIfCloud(removed.image);
           if (removed?.src) deleteSupabaseImageIfCloud(removed.src);
           arr.splice(idx, 1);
-          renderPageEditor(pageKey);
+          refreshAffected(target);
           showToast("Item deleted! 'Save Section' click karke live update karein.");
         }
         return;
@@ -879,22 +1008,24 @@
 
       const upBtn = e.target.closest("[data-move-up]");
       if (upBtn) {
-        const arr = getAt(pageKey, upBtn.dataset.moveUp);
+        const target = targetOf(upBtn);
+        const arr = getAt(target, upBtn.dataset.moveUp);
         const idx = Number(upBtn.dataset.idx);
         if (Array.isArray(arr) && idx > 0) {
           [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
-          renderPageEditor(pageKey);
+          refreshAffected(target);
         }
         return;
       }
 
       const downBtn = e.target.closest("[data-move-down]");
       if (downBtn) {
-        const arr = getAt(pageKey, downBtn.dataset.moveDown);
+        const target = targetOf(downBtn);
+        const arr = getAt(target, downBtn.dataset.moveDown);
         const idx = Number(downBtn.dataset.idx);
         if (Array.isArray(arr) && idx < arr.length - 1) {
           [arr[idx + 1], arr[idx]] = [arr[idx], arr[idx + 1]];
-          renderPageEditor(pageKey);
+          refreshAffected(target);
         }
       }
     });
@@ -903,6 +1034,69 @@
   // ==========================================================================
   // 6. HOME PAGE & ABOUT PAGE SECTION DEFINITIONS
   // ==========================================================================
+  // Shared helper used by both Home and Rooms tabs so Room Cards stay 100% synced
+  function buildSharedRoomCardsBody(homeData) {
+    const p = "home";
+    return `<div class="form-2col">
+      ${textField(p, "Eyebrow", "roomsSection.eyebrow")}
+      ${textField(p, "Section Title", "roomsSection.title")}
+      ${textField(p, "Subtitle", "roomsSection.subtitle")}
+      ${textField(p, "View All Link Text", "roomsSection.viewAllText")}
+      ${textField(p, "View All Link URL", "roomsSection.viewAllUrl")}
+      ${textField(p, "Bottom Price Note", "roomsSection.disclaimer")}
+    </div>
+    <div class="sub-heading-row">
+      <h4>Room Cards (${(homeData.roomsSection?.cards || []).length})</h4>
+      <button type="button" class="btn-outline-gold" data-add-item="roomsSection.cards" data-template="room">+ Add Room Card</button>
+    </div>
+    <div class="items-list">
+      ${(homeData.roomsSection?.cards || []).map((room, i, arr) => `<div class="item-card">
+        <div class="item-card-head"><strong>${esc(room.title || `Room #${i + 1}`)}</strong>${itemToolbar("roomsSection.cards", i, arr.length)}</div>
+        <div class="form-2col">
+          ${textField(p, "Room Title", `roomsSection.cards.${i}.title`)}
+          ${textField(p, "Monthly Price", `roomsSection.cards.${i}.price`)}
+          ${textField(p, "Price Unit", `roomsSection.cards.${i}.priceUnit`)}
+          ${textField(p, "Badge Text", `roomsSection.cards.${i}.badge`)}
+          <div class="field-group">
+            <label>Show Badge?</label>
+            <select data-bind-bool="roomsSection.cards.${i}.showBadge">
+              <option value="true" ${room.showBadge !== false ? "selected" : ""}>Yes (Show)</option>
+              <option value="false" ${room.showBadge === false ? "selected" : ""}>No (Hide)</option>
+            </select>
+          </div>
+          ${textField(p, "Seater Key (4 / 3 / 2 / 1)", `roomsSection.cards.${i}.filterKey`)}
+          ${textField(p, "Feature Tags (comma separated)", `roomsSection.cards.${i}.featuresText`, true)}
+          ${textField(p, "Primary Button Text", `roomsSection.cards.${i}.submitText`)}
+          ${textField(p, "Details Button Text", `roomsSection.cards.${i}.detailsText`)}
+          ${imageUploadField(p, "Room Card Cover Image (Home, About, Rooms, Details)", `roomsSection.cards.${i}.image`, "rooms")}
+          <div class="field-group full">
+            <div class="sub-heading-row" style="margin-top:6px">
+              <h4>Detail Page Gallery Photos (${(room.extraImages || []).length})</h4>
+              <button type="button" class="btn-outline-gold" data-add-extra-img="${i}">+ Add Detail Photo</button>
+            </div>
+            <div class="items-list">
+              ${(room.extraImages || []).map((exSrc, exIdx) => `<div class="image-upload-row">
+                ${previewSrc(exSrc) ? `<img class="img-preview" src="${esc(previewSrc(exSrc))}" alt="Detail ${exIdx + 1}">` : `<div class="img-empty-box">No image</div>`}
+                <div class="img-controls">
+                  <input type="text" data-bind="roomsSection.cards.${i}.extraImages.${exIdx}" value="${esc(exSrc)}" placeholder="Detail image URL">
+                  <div class="img-btn-row">
+                    <label class="btn-sm" style="cursor:pointer">
+                      <i class="fa-solid fa-cloud-arrow-up"></i> Upload / Change
+                      <input type="file" accept="image/*" hidden data-upload-path="roomsSection.cards.${i}.extraImages.${exIdx}" data-upload-sec="rooms">
+                    </label>
+                    <button type="button" class="btn-danger-sm" data-remove-extra-img="${i}" data-extra-idx="${exIdx}">
+                      <i class="fa-solid fa-trash"></i> Delete Photo
+                    </button>
+                  </div>
+                </div>
+              </div>`).join("")}
+            </div>
+          </div>
+        </div>
+      </div>`).join("")}
+    </div>`;
+  }
+
   function buildHomeSections(data) {
     const p = "home";
     return [
@@ -944,64 +1138,7 @@
       sectionWrapper(
         p, 3, "roomsSection", "Room Cards (Synced Across All Pages)",
         "Yahan kiye changes Home, About, Rooms aur View Details sabhi pages par update hote hain",
-        `<div class="form-2col">
-          ${textField(p, "Eyebrow", "roomsSection.eyebrow")}
-          ${textField(p, "Section Title", "roomsSection.title")}
-          ${textField(p, "Subtitle", "roomsSection.subtitle")}
-          ${textField(p, "View All Link Text", "roomsSection.viewAllText")}
-          ${textField(p, "View All Link URL", "roomsSection.viewAllUrl")}
-          ${textField(p, "Bottom Price Note", "roomsSection.disclaimer")}
-        </div>
-        <div class="sub-heading-row">
-          <h4>Room Cards (${(data.roomsSection?.cards || []).length})</h4>
-          <button type="button" class="btn-outline-gold" data-add-item="roomsSection.cards" data-template="room">+ Add Room Card</button>
-        </div>
-        <div class="items-list">
-          ${(data.roomsSection?.cards || []).map((room, i, arr) => `<div class="item-card">
-            <div class="item-card-head"><strong>${esc(room.title || `Room #${i + 1}`)}</strong>${itemToolbar("roomsSection.cards", i, arr.length)}</div>
-            <div class="form-2col">
-              ${textField(p, "Room Title", `roomsSection.cards.${i}.title`)}
-              ${textField(p, "Monthly Price", `roomsSection.cards.${i}.price`)}
-              ${textField(p, "Price Unit", `roomsSection.cards.${i}.priceUnit`)}
-              ${textField(p, "Badge Text", `roomsSection.cards.${i}.badge`)}
-              <div class="field-group">
-                <label>Show Badge?</label>
-                <select data-bind-bool="roomsSection.cards.${i}.showBadge">
-                  <option value="true" ${room.showBadge !== false ? "selected" : ""}>Yes (Show)</option>
-                  <option value="false" ${room.showBadge === false ? "selected" : ""}>No (Hide)</option>
-                </select>
-              </div>
-              ${textField(p, "Seater Key (4 / 3 / 2 / 1)", `roomsSection.cards.${i}.filterKey`)}
-              ${textField(p, "Feature Tags (comma separated)", `roomsSection.cards.${i}.featuresText`, true)}
-              ${textField(p, "Primary Button Text", `roomsSection.cards.${i}.submitText`)}
-              ${textField(p, "Details Button Text", `roomsSection.cards.${i}.detailsText`)}
-              ${imageUploadField(p, "Room Card Cover Image (Home, About, Rooms, Details)", `roomsSection.cards.${i}.image`, "rooms")}
-              <div class="field-group full">
-                <div class="sub-heading-row" style="margin-top:6px">
-                  <h4>Detail Page Gallery Photos (${(room.extraImages || []).length})</h4>
-                  <button type="button" class="btn-outline-gold" data-add-extra-img="${i}">+ Add Detail Photo</button>
-                </div>
-                <div class="items-list">
-                  ${(room.extraImages || []).map((exSrc, exIdx) => `<div class="image-upload-row">
-                    ${previewSrc(exSrc) ? `<img class="img-preview" src="${esc(previewSrc(exSrc))}" alt="Detail ${exIdx + 1}">` : `<div class="img-empty-box">No image</div>`}
-                    <div class="img-controls">
-                      <input type="text" data-bind="roomsSection.cards.${i}.extraImages.${exIdx}" value="${esc(exSrc)}" placeholder="Detail image URL">
-                      <div class="img-btn-row">
-                        <label class="btn-sm" style="cursor:pointer">
-                          <i class="fa-solid fa-cloud-arrow-up"></i> Upload / Change
-                          <input type="file" accept="image/*" hidden data-upload-path="roomsSection.cards.${i}.extraImages.${exIdx}" data-upload-sec="rooms">
-                        </label>
-                        <button type="button" class="btn-danger-sm" data-remove-extra-img="${i}" data-extra-idx="${exIdx}">
-                          <i class="fa-solid fa-trash"></i> Delete Photo
-                        </button>
-                      </div>
-                    </div>
-                  </div>`).join("")}
-                </div>
-              </div>
-            </div>
-          </div>`).join("")}
-        </div>`,
+        buildSharedRoomCardsBody(data),
       ),
       sectionWrapper(
         p, 4, "facilitiesSection", "Facilities Preview Cards",
@@ -1457,8 +1594,249 @@
     ];
   }
 
-  // Wire both active page editors and boot the app
+  function buildRoomsSections(data) {
+    const p = "rooms";
+    const sharedHome = pagesState.home || { roomsSection: { cards: [] } };
+    syncDerivedTextFields("home", false);
+    return [
+      sectionWrapper(
+        p, 1, "hero", "Rooms Hero Banner",
+        "Rooms page ka top blue banner, buttons aur photo",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow Label", "hero.eyebrow")}
+          ${textField(p, "Heading Prefix", "hero.titlePrefix")}
+          ${textField(p, "Heading Highlight", "hero.titleHighlight")}
+          ${textField(p, "Image Alt Text", "hero.imageAlt")}
+          ${textareaField(p, "Hero Description", "hero.subtitle")}
+          ${textField(p, "Primary Button Text", "hero.primaryBtnText")}
+          ${textField(p, "Primary Button Link", "hero.primaryBtnUrl")}
+          ${textField(p, "Secondary Button Text", "hero.secondaryBtnText")}
+          ${textField(p, "Secondary Button Link", "hero.secondaryBtnUrl")}
+          ${textField(p, "Bottom Highlights (comma separated)", "hero.pointsText", true)}
+          ${imageUploadField(p, "Hero Right Photo", "hero.image", "hero")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 2, "roomsHeaderSection", "Rooms Page Header & Disclaimer",
+        "Rooms page par filter tabs ke upar ki heading aur niche ka disclaimer note",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "roomsHeaderSection.eyebrow")}
+          ${textField(p, "Section Title", "roomsHeaderSection.title")}
+          ${textareaField(p, "Subtitle", "roomsHeaderSection.subtitle")}
+          ${textareaField(p, "Bottom Disclaimer Note", "roomsHeaderSection.disclaimer")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 3, "roomsSection", "Room Cards (Synced Across All Pages)",
+        "Yahan kiye changes Home, About, Rooms aur View Details sabhi pages par update hote hain",
+        buildSharedRoomCardsBody(sharedHome),
+        "home",
+      ),
+      sectionWrapper(
+        p, 4, "roomDetailsSection", "Room Details Page & Tour Videos (property.html)",
+        "View Details kholne par dikhne wali extra details, amenities aur room-tour video",
+        `<div class="form-2col">
+          ${textareaField(p, "Property Amenities List (one per line)", "roomDetailsSection.amenitiesText")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Room Detail Profiles (${(data.roomDetailsSection?.rooms || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="roomDetailsSection.rooms" data-template="roomDetail">+ Add Room Detail</button>
+        </div>
+        <div class="items-list">
+          ${(data.roomDetailsSection?.rooms || []).map((rm, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>${esc(rm.name || `Room #${i + 1}`)} (${esc(rm.slug)})</strong>${itemToolbar("roomDetailsSection.rooms", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Room Name (Matches Card Title)", `roomDetailsSection.rooms.${i}.name`)}
+              ${textField(p, "Room Type", `roomDetailsSection.rooms.${i}.type`)}
+              ${textField(p, "Furnishing", `roomDetailsSection.rooms.${i}.furnishing`)}
+              ${textField(p, "Cooling", `roomDetailsSection.rooms.${i}.cooling`)}
+              ${textField(p, "Washroom", `roomDetailsSection.rooms.${i}.washroom`)}
+              ${textField(p, "Preference", `roomDetailsSection.rooms.${i}.preference`)}
+              ${textareaField(p, "Room Summary Description", `roomDetailsSection.rooms.${i}.description`)}
+              ${videoUploadField(p, "Room Tour Video (MP4)", `roomDetailsSection.rooms.${i}.videoUrl`, "videos")}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 5, "galleryStripSection", "Room Gallery Strip",
+        "Take a Look at Our Room Inspiration — 5 photos strip",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "galleryStripSection.eyebrow")}
+          ${textField(p, "Title", "galleryStripSection.title")}
+          ${textField(p, "Link Text", "galleryStripSection.viewAllText")}
+          ${textField(p, "Link URL", "galleryStripSection.viewAllUrl")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Gallery Photos (${(data.galleryStripSection?.images || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="galleryStripSection.images" data-template="photo">+ Add Photo</button>
+        </div>
+        <div class="items-list">
+          ${(data.galleryStripSection?.images || []).map((img, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Photo #${i + 1}</strong>${itemToolbar("galleryStripSection.images", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Caption / Alt", `galleryStripSection.images.${i}.alt`, true)}
+              ${imageUploadField(p, "Image", `galleryStripSection.images.${i}.src`, "gallery")}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 6, "checkFeaturesSection", "Quick Feature Checks (4 Cards)",
+        "Bed & Storage, Study Setup, AC, Connectivity",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "checkFeaturesSection.eyebrow")}
+          ${textField(p, "Section Title", "checkFeaturesSection.title")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Quick Check Cards (${(data.checkFeaturesSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="checkFeaturesSection.cards" data-template="facility">+ Add Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.checkFeaturesSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Card #${i + 1}: ${esc(c.title)}</strong>${itemToolbar("checkFeaturesSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Icon", `checkFeaturesSection.cards.${i}.icon`)}
+              ${textField(p, "Title", `checkFeaturesSection.cards.${i}.title`)}
+              ${textField(p, "Short Description", `checkFeaturesSection.cards.${i}.description`, true)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 7, "breakdownSection", "Room Breakdown Cards",
+        "Bed & Personal Storage, Study & Comfort, Washroom & Utilities",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "breakdownSection.eyebrow")}
+          ${textField(p, "Section Title", "breakdownSection.title")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Breakdown Cards (${(data.breakdownSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="breakdownSection.cards" data-template="breakdownCard">+ Add Breakdown Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.breakdownSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>${esc(c.title)}</strong>${itemToolbar("breakdownSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Icon", `breakdownSection.cards.${i}.icon`)}
+              ${textField(p, "Title", `breakdownSection.cards.${i}.title`)}
+              ${textareaField(p, "Bullet Points (one per line)", `breakdownSection.cards.${i}.itemsText`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 8, "compareSection", "Compare Sharing Options Table",
+        "4 Seater vs 3 Seater vs 2 Seater vs 1 Seater comparison table",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "compareSection.eyebrow")}
+          ${textField(p, "Section Title", "compareSection.title")}
+          ${textareaField(p, "Subtitle", "compareSection.subtitle")}
+        </div>
+        <div class="sub-heading-row"><h4>Table Columns (4 / 3 / 2 / 1 Seater)</h4></div>
+        <div class="items-list">
+          ${(data.compareSection?.columns || []).map((col, i) => `<div class="item-card">
+            <div class="form-2col">
+              ${textField(p, `Column #${i + 1} Title`, `compareSection.columns.${i}.title`)}
+              ${textField(p, `Column #${i + 1} Badge`, `compareSection.columns.${i}.badge`)}
+            </div>
+          </div>`).join("")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Comparison Rows (${(data.compareSection?.rows || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="compareSection.rows" data-template="compareRow">+ Add Row</button>
+        </div>
+        <div class="items-list">
+          ${(data.compareSection?.rows || []).map((row, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Row #${i + 1}: ${esc(row.feature)}</strong>${itemToolbar("compareSection.rows", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Feature Name", `compareSection.rows.${i}.feature`, true)}
+              ${textField(p, "4 Seater Value", `compareSection.rows.${i}.col4`)}
+              ${textField(p, "3 Seater Value", `compareSection.rows.${i}.col3`)}
+              ${textField(p, "2 Seater Value", `compareSection.rows.${i}.col2`)}
+              ${textField(p, "1 Seater Value", `compareSection.rows.${i}.col1`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 9, "insideRoomSection", "Everything Inside Your Room (8 Cards)",
+        "Bed & Mattress, Almirah, Study Setup, AC, Geyser, Wi-Fi, Housekeeping, Security",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "insideRoomSection.eyebrow")}
+          ${textField(p, "Section Title", "insideRoomSection.title")}
+          ${textareaField(p, "Subtitle", "insideRoomSection.subtitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Feature Cards (${(data.insideRoomSection?.cards || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="insideRoomSection.cards" data-template="facility">+ Add Feature Card</button>
+        </div>
+        <div class="items-list">
+          ${(data.insideRoomSection?.cards || []).map((c, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Feature #${i + 1}: ${esc(c.title)}</strong>${itemToolbar("insideRoomSection.cards", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Icon", `insideRoomSection.cards.${i}.icon`)}
+              ${textField(p, "Title", `insideRoomSection.cards.${i}.title`)}
+              ${textareaField(p, "Description", `insideRoomSection.cards.${i}.description`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 10, "checklistSection", "Included vs Confirm Checklists",
+        "Do side-by-side checklist cards: Included in Stay & Confirm Before Booking",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "checklistSection.eyebrow")}
+          ${textField(p, "Section Title", "checklistSection.title")}
+          ${textField(p, "Left Card Title", "checklistSection.includedTitle")}
+          ${textField(p, "Left Card Subtitle", "checklistSection.includedSubtitle")}
+          ${textField(p, "Right Card Title", "checklistSection.confirmTitle")}
+          ${textField(p, "Right Card Subtitle", "checklistSection.confirmSubtitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Included Items (${(data.checklistSection?.includedItems || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="checklistSection.includedItems" data-template="checklistPair">+ Add Included Item</button>
+        </div>
+        <div class="items-list">
+          ${(data.checklistSection?.includedItems || []).map((it, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Included #${i + 1}</strong>${itemToolbar("checklistSection.includedItems", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Bold Label", `checklistSection.includedItems.${i}.label`)}
+              ${textField(p, "Detail", `checklistSection.includedItems.${i}.detail`)}
+            </div>
+          </div>`).join("")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Confirm Before Booking Items (${(data.checklistSection?.confirmItems || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="checklistSection.confirmItems" data-template="checklistPair">+ Add Confirm Item</button>
+        </div>
+        <div class="items-list">
+          ${(data.checklistSection?.confirmItems || []).map((it, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Confirm #${i + 1}</strong>${itemToolbar("checklistSection.confirmItems", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Bold Label", `checklistSection.confirmItems.${i}.label`)}
+              ${textField(p, "Detail", `checklistSection.confirmItems.${i}.detail`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 11, "ctaSection", "Bottom Call-to-Action Banner",
+        "Footer se pehle wala blue banner",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "ctaSection.eyebrow")}
+          ${textField(p, "Title", "ctaSection.title")}
+          ${textareaField(p, "Subtitle", "ctaSection.subtitle")}
+          ${textField(p, "Button Text", "ctaSection.buttonText")}
+          ${textField(p, "Button URL", "ctaSection.buttonUrl")}
+        </div>`,
+      ),
+    ];
+  }
+
+  // Wire all active page editors and boot the app
   wirePageEditor("home");
   wirePageEditor("about");
+  wirePageEditor("rooms");
   initApp();
 })();
