@@ -14,6 +14,23 @@
 <title>Room Details | The Elite Stay PG & Hostel</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+  html.cms-hydrating body.page-property main {
+    opacity: 0;
+  }
+  body.page-property main {
+    transition: opacity 0.14s ease;
+  }
+</style>
+<script>
+  document.documentElement.classList.add("cms-hydrating");
+  window.__homeCmsFetch = fetch("/api/home?_t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; });
+  setTimeout(function () {
+    document.documentElement.classList.remove("cms-hydrating");
+  }, 2500);
+</script>
 </head>
 <body class="page-property">
 <header class="topbar"><div class="container nav"><a class="brand" href="index.html"><img src="images/elite-stay-logo.png" alt="The Elite Stay PG & Hostel Logo" class="brand-logo"><span>The Elite Stay PG & Hostel<small>Your Comfort, Our Priority</small></span></a><button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button><nav class="nav-links"><a href="index.html">Home</a><a href="about.html">About</a><a href="rooms.html" class="active">Rooms</a><a href="facilities.html">Facilities</a><a href="gallery.html">Gallery</a><a href="contact.html">Contact</a></nav><a class="btn nav-cta" href="https://docs.google.com/forms/d/e/1FAIpQLSdJS4FL_7Egk9JB6NDUkHLVC7mzzREMZd3Gk2sWOfkp1ZcB3Q/viewform">▣ Book Now</a></div></header>

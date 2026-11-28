@@ -1,15 +1,13 @@
 /* ============================================================================
  * THE ELITE STAY PG & HOSTEL - HOME PAGE DYNAMIC LOADER (js/home-cms.js)
  * ============================================================================
- * Ye script Home page (index.html) khulte hi backend (/api/home) se latest
- * database data fetch karti hai aur sabhi 12 sections ko bina design kharab
- * kiye live update kar deti hai.
+ * Ye script Home page (index.html) par /api/home se live data apply karti hai
+ * aur zero-flicker rakhti hai (old/deleted text ya photo reload par nahi dikhta).
  * ============================================================================ */
 
 (function () {
   "use strict";
 
-  // Sirf Home page (index.html) par chalega
   if (!document.body.classList.contains("page-home")) return;
 
   function esc(val) {
@@ -26,6 +24,26 @@
     if (!clean) return fallback;
     if (/^javascript:/i.test(clean)) return fallback;
     return clean;
+  }
+
+  // Helper: text update kare aur agar empty ("") ho toh element ko hide kare
+  function setTextOrHide(el, value) {
+    if (!el || value === undefined) return;
+    const str = String(value);
+    el.textContent = str;
+    el.hidden = !str.trim();
+  }
+
+  function setButtonOrHide(btn, textVal, urlVal) {
+    if (!btn) return;
+    if (textVal !== undefined) {
+      const str = String(textVal);
+      btn.textContent = str;
+      btn.hidden = !str.trim();
+    }
+    if (urlVal !== undefined && String(urlVal).trim()) {
+      btn.setAttribute("href", safeUrl(urlVal));
+    }
   }
 
   function applyHomeContent(data) {
@@ -46,28 +64,35 @@
       const photoWrap = hero.querySelector(".hero-photo");
       const photoImg = photoWrap?.querySelector("img");
 
-      if (eyebrow && h.eyebrow !== undefined) eyebrow.textContent = h.eyebrow;
+      setTextOrHide(eyebrow, h.eyebrow);
       if (h1 && (h.titlePrefix !== undefined || h.titleHighlight !== undefined)) {
-        h1.innerHTML = `${esc(h.titlePrefix ?? "Welcome to ")}<span>${esc(h.titleHighlight ?? "")}</span>`;
+        const prefix = String(h.titlePrefix ?? "");
+        const highlight = String(h.titleHighlight ?? "");
+        const needsSpace =
+          prefix.trim() &&
+          highlight.trim() &&
+          !/\s$/.test(prefix) &&
+          !/^\s/.test(highlight);
+        const spacer = needsSpace ? " " : "";
+        h1.innerHTML = `${esc(prefix)}${spacer}${highlight ? `<span>${esc(highlight)}</span>` : ""}`;
+        h1.hidden = !(prefix.trim() || highlight.trim());
       }
-      if (sub && h.subtitle !== undefined) sub.textContent = h.subtitle;
-      if (primaryBtn) {
-        if (h.primaryBtnText) primaryBtn.textContent = h.primaryBtnText;
-        if (h.primaryBtnUrl) primaryBtn.setAttribute("href", safeUrl(h.primaryBtnUrl));
-      }
-      if (secondaryBtn) {
-        if (h.secondaryBtnText) secondaryBtn.textContent = h.secondaryBtnText;
-        if (h.secondaryBtnUrl) secondaryBtn.setAttribute("href", safeUrl(h.secondaryBtnUrl));
-      }
+      setTextOrHide(sub, h.subtitle);
+      setButtonOrHide(primaryBtn, h.primaryBtnText, h.primaryBtnUrl);
+      setButtonOrHide(secondaryBtn, h.secondaryBtnText, h.secondaryBtnUrl);
+
       if (points && Array.isArray(h.points)) {
         points.innerHTML = h.points.map((pt) => `<span>${esc(pt)}</span>`).join("");
+        points.hidden = h.points.length === 0;
       }
       if (photoWrap && photoImg) {
-        if (h.image) {
+        if (String(h.image || "").trim()) {
+          photoWrap.hidden = false;
           photoWrap.style.display = "";
           photoImg.src = safeUrl(h.image);
           photoImg.alt = h.imageAlt || "The Elite Stay PG & Hostel";
         } else {
+          photoWrap.hidden = true;
           photoWrap.style.display = "none";
         }
       }
@@ -76,8 +101,10 @@
     // ------------------------------------------------------------------------
     // 2. STATS STRIP
     // ------------------------------------------------------------------------
-    const statsGrid = document.querySelector(".stats-wrap .stats");
+    const statsWrap = document.querySelector(".stats-wrap");
+    const statsGrid = statsWrap?.querySelector(".stats");
     if (statsGrid && Array.isArray(data.stats)) {
+      statsWrap.hidden = data.stats.length === 0;
       statsGrid.innerHTML = data.stats
         .map(
           (item) => `<div class="stat">
@@ -97,41 +124,43 @@
       const rs = data.roomsSection;
       const head = roomsSectionEl.querySelector(".section-head");
       if (head) {
-        const eb = head.querySelector(".eyebrow");
-        const h2 = head.querySelector("h2");
-        const p = head.querySelector("p");
-        const link = head.querySelector("a.text-link");
-        if (eb && rs.eyebrow !== undefined) eb.textContent = rs.eyebrow;
-        if (h2 && rs.title !== undefined) h2.textContent = rs.title;
-        if (p && rs.subtitle !== undefined) p.textContent = rs.subtitle;
-        if (link) {
-          if (rs.viewAllText) link.textContent = rs.viewAllText;
-          if (rs.viewAllUrl) link.setAttribute("href", safeUrl(rs.viewAllUrl));
-        }
+        setTextOrHide(head.querySelector(".eyebrow"), rs.eyebrow);
+        setTextOrHide(head.querySelector("h2"), rs.title);
+        setTextOrHide(head.querySelector("p"), rs.subtitle);
+        setButtonOrHide(head.querySelector("a.text-link"), rs.viewAllText, rs.viewAllUrl);
       }
 
       if (Array.isArray(rs.cards)) {
         roomsGrid.innerHTML = rs.cards
           .map((card) => {
+            const hasPrice = Boolean(String(card.price || "").trim());
             const badgeHtml =
-              card.showBadge !== false && card.badge
+              card.showBadge !== false && String(card.badge || "").trim()
                 ? ` <span class="badge-demo">${esc(card.badge)}</span>`
+                : "";
+            const unitHtml = hasPrice && String(card.priceUnit || "").trim()
+              ? ` ${esc(card.priceUnit)}`
+              : "";
+            const priceHtml =
+              hasPrice || badgeHtml
+                ? `<div class="price">${esc(card.price || "")}<small>${unitHtml}${badgeHtml}</small></div>`
                 : "";
             const featuresHtml = (card.features || [])
               .map((f) => `<span>${esc(f)}</span>`)
               .join("");
-            const imgHtml = card.image
+            const hasImg = Boolean(String(card.image || "").trim());
+            const imgHtml = hasImg
               ? `<div class="card-image"><img src="${esc(safeUrl(card.image))}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1"></div>`
               : "";
             return `<article class="card" data-room-card="${esc(card.filterKey || "4")}">
               ${imgHtml}
               <div class="card-body">
                 <h3>${esc(card.title)}</h3>
-                <div class="price">${esc(card.price)}<small> ${esc(card.priceUnit || "/ month")}${badgeHtml}</small></div>
+                ${priceHtml}
                 <div class="features">${featuresHtml}</div>
                 <div class="room-card-actions">
-                  <button class="btn" type="button" data-room-submit="${esc(card.title)}" data-room-price="${esc(card.price)}">${esc(card.submitText || "Submit")}</button>
-                  <button class="btn btn-outline" type="button" data-room-details="${esc(card.title)}">${esc(card.detailsText || "View Details →")}</button>
+                  ${String(card.submitText ?? "Submit").trim() ? `<button class="btn" type="button" data-room-submit="${esc(card.title)}" data-room-price="${esc(card.price || "")}">${esc(card.submitText || "Submit")}</button>` : ""}
+                  ${String(card.detailsText ?? "View Details →").trim() ? `<button class="btn btn-outline" type="button" data-room-details="${esc(card.title)}">${esc(card.detailsText || "View Details →")}</button>` : ""}
                 </div>
               </div>
             </article>`;
@@ -139,10 +168,7 @@
           .join("");
       }
 
-      const noteEl = roomsSectionEl.querySelector("p.muted");
-      if (noteEl && rs.disclaimer !== undefined) {
-        noteEl.textContent = rs.disclaimer;
-      }
+      setTextOrHide(roomsSectionEl.querySelector("p.muted"), rs.disclaimer);
     }
 
     // ------------------------------------------------------------------------
@@ -154,15 +180,9 @@
       const fs = data.facilitiesSection;
       const head = facSectionEl.querySelector(".section-head");
       if (head) {
-        const eb = head.querySelector(".eyebrow");
-        const h2 = head.querySelector("h2");
-        const link = head.querySelector("a.text-link");
-        if (eb && fs.eyebrow !== undefined) eb.textContent = fs.eyebrow;
-        if (h2 && fs.title !== undefined) h2.textContent = fs.title;
-        if (link) {
-          if (fs.viewAllText) link.textContent = fs.viewAllText;
-          if (fs.viewAllUrl) link.setAttribute("href", safeUrl(fs.viewAllUrl));
-        }
+        setTextOrHide(head.querySelector(".eyebrow"), fs.eyebrow);
+        setTextOrHide(head.querySelector("h2"), fs.title);
+        setButtonOrHide(head.querySelector("a.text-link"), fs.viewAllText, fs.viewAllUrl);
       }
       if (Array.isArray(fs.cards)) {
         facGrid.innerHTML = fs.cards
@@ -184,27 +204,21 @@
     const aboutSectionEl = collage?.closest("section");
     if (aboutSectionEl && data.aboutSection) {
       const ab = data.aboutSection;
-      const eb = aboutSectionEl.querySelector(".eyebrow");
-      const h2 = aboutSectionEl.querySelector("h2");
-      const desc = aboutSectionEl.querySelector("p.muted");
+      setTextOrHide(aboutSectionEl.querySelector(".eyebrow"), ab.eyebrow);
+      setTextOrHide(aboutSectionEl.querySelector("h2"), ab.title);
+      setTextOrHide(aboutSectionEl.querySelector("p.muted"), ab.description);
       const list = aboutSectionEl.querySelector("ul.check-list");
-      const btn = aboutSectionEl.querySelector("a.btn");
-
-      if (eb && ab.eyebrow !== undefined) eb.textContent = ab.eyebrow;
-      if (h2 && ab.title !== undefined) h2.textContent = ab.title;
-      if (desc && ab.description !== undefined) desc.textContent = ab.description;
       if (list && Array.isArray(ab.bullets)) {
         list.innerHTML = ab.bullets.map((b) => `<li>${esc(b)}</li>`).join("");
+        list.hidden = ab.bullets.length === 0;
       }
-      if (btn) {
-        if (ab.buttonText) btn.textContent = ab.buttonText;
-        if (ab.buttonUrl) btn.setAttribute("href", safeUrl(ab.buttonUrl));
-      }
+      setButtonOrHide(aboutSectionEl.querySelector("a.btn"), ab.buttonText, ab.buttonUrl);
       if (collage && Array.isArray(ab.images)) {
-        collage.innerHTML = ab.images
-          .filter((img) => img.src)
+        const imgs = ab.images.filter((img) => String(img.src || "").trim());
+        collage.innerHTML = imgs
           .map((img) => `<img src="${esc(safeUrl(img.src))}" alt="${esc(img.alt || "")}" loading="lazy">`)
           .join("");
+        collage.hidden = imgs.length === 0;
       }
     }
 
@@ -217,23 +231,17 @@
       const gs = data.glimpseSection;
       const head = glimpseSectionEl.querySelector(".section-head");
       if (head) {
-        const eb = head.querySelector(".eyebrow");
-        const h2 = head.querySelector("h2");
-        const p = head.querySelector("p");
-        const link = head.querySelector("a.text-link");
-        if (eb && gs.eyebrow !== undefined) eb.textContent = gs.eyebrow;
-        if (h2 && gs.title !== undefined) h2.textContent = gs.title;
-        if (p && gs.subtitle !== undefined) p.textContent = gs.subtitle;
-        if (link) {
-          if (gs.viewAllText) link.textContent = gs.viewAllText;
-          if (gs.viewAllUrl) link.setAttribute("href", safeUrl(gs.viewAllUrl));
-        }
+        setTextOrHide(head.querySelector(".eyebrow"), gs.eyebrow);
+        setTextOrHide(head.querySelector("h2"), gs.title);
+        setTextOrHide(head.querySelector("p"), gs.subtitle);
+        setButtonOrHide(head.querySelector("a.text-link"), gs.viewAllText, gs.viewAllUrl);
       }
       if (Array.isArray(gs.images)) {
-        galleryStrip.innerHTML = gs.images
-          .filter((img) => img.src)
+        const imgs = gs.images.filter((img) => String(img.src || "").trim());
+        galleryStrip.innerHTML = imgs
           .map((img) => `<img src="${esc(safeUrl(img.src))}" alt="${esc(img.alt || "")}" loading="lazy">`)
           .join("");
+        galleryStrip.hidden = imgs.length === 0;
       }
     }
 
@@ -246,23 +254,17 @@
       const cs = data.communitySection;
       const head = commSectionEl.querySelector(".section-head");
       if (head) {
-        const eb = head.querySelector(".eyebrow");
-        const h2 = head.querySelector("h2");
-        const p = head.querySelector("p");
-        const link = head.querySelector("a.text-link");
-        if (eb && cs.eyebrow !== undefined) eb.textContent = cs.eyebrow;
-        if (h2 && cs.title !== undefined) h2.textContent = cs.title;
-        if (p && cs.subtitle !== undefined) p.textContent = cs.subtitle;
-        if (link) {
-          if (cs.viewAllText) link.textContent = cs.viewAllText;
-          if (cs.viewAllUrl) link.setAttribute("href", safeUrl(cs.viewAllUrl));
-        }
+        setTextOrHide(head.querySelector(".eyebrow"), cs.eyebrow);
+        setTextOrHide(head.querySelector("h2"), cs.title);
+        setTextOrHide(head.querySelector("p"), cs.subtitle);
+        setButtonOrHide(head.querySelector("a.text-link"), cs.viewAllText, cs.viewAllUrl);
       }
       if (Array.isArray(cs.images)) {
-        residentStrip.innerHTML = cs.images
-          .filter((img) => img.src)
+        const imgs = cs.images.filter((img) => String(img.src || "").trim());
+        residentStrip.innerHTML = imgs
           .map((img) => `<img src="${esc(safeUrl(img.src))}" alt="${esc(img.alt || "")}" loading="lazy">`)
           .join("");
+        residentStrip.hidden = imgs.length === 0;
       }
     }
 
@@ -273,27 +275,20 @@
     const foodSectionEl = foodGrid?.closest("section");
     if (foodSectionEl && data.foodSection) {
       const fd = data.foodSection;
-      const eb = foodSectionEl.querySelector(".eyebrow");
-      const h2 = foodSectionEl.querySelector("h2");
-      const desc = foodSectionEl.querySelector("p.muted");
+      setTextOrHide(foodSectionEl.querySelector(".eyebrow"), fd.eyebrow);
+      setTextOrHide(foodSectionEl.querySelector("h2"), fd.title);
+      setTextOrHide(foodSectionEl.querySelector("p.muted"), fd.description);
       const pills = foodSectionEl.querySelector(".feature-pills");
-      const btn = foodSectionEl.querySelector("a.btn");
-
-      if (eb && fd.eyebrow !== undefined) eb.textContent = fd.eyebrow;
-      if (h2 && fd.title !== undefined) h2.textContent = fd.title;
-      if (desc && fd.description !== undefined) desc.textContent = fd.description;
       if (pills && Array.isArray(fd.pills)) {
         pills.innerHTML = fd.pills.map((pl) => `<span class="pill">${esc(pl)}</span>`).join("");
+        pills.hidden = fd.pills.length === 0;
       }
-      if (btn) {
-        if (fd.buttonText) btn.textContent = fd.buttonText;
-        if (fd.buttonUrl) btn.setAttribute("href", safeUrl(fd.buttonUrl));
-      }
+      setButtonOrHide(foodSectionEl.querySelector("a.btn"), fd.buttonText, fd.buttonUrl);
       if (Array.isArray(fd.cards)) {
         foodGrid.innerHTML = fd.cards
           .map(
             (card) => `<div class="food-card">
-              ${card.src ? `<img src="${esc(safeUrl(card.src))}" alt="${esc(card.alt || card.title || "")}" loading="lazy">` : ""}
+              ${String(card.src || "").trim() ? `<img src="${esc(safeUrl(card.src))}" alt="${esc(card.alt || card.title || "")}" loading="lazy">` : ""}
               <strong>${esc(card.title)}</strong>
             </div>`,
           )
@@ -310,15 +305,9 @@
       const fq = data.faqSection;
       const head = faqSectionEl.querySelector(".section-head");
       if (head) {
-        const eb = head.querySelector(".eyebrow");
-        const h2 = head.querySelector("h2");
-        const link = head.querySelector("a.text-link");
-        if (eb && fq.eyebrow !== undefined) eb.textContent = fq.eyebrow;
-        if (h2 && fq.title !== undefined) h2.textContent = fq.title;
-        if (link) {
-          if (fq.linkText) link.textContent = fq.linkText;
-          if (fq.linkUrl) link.setAttribute("href", safeUrl(fq.linkUrl));
-        }
+        setTextOrHide(head.querySelector(".eyebrow"), fq.eyebrow);
+        setTextOrHide(head.querySelector("h2"), fq.title);
+        setButtonOrHide(head.querySelector("a.text-link"), fq.linkText, fq.linkUrl);
       }
       if (Array.isArray(fq.items)) {
         faqList.innerHTML = fq.items
@@ -339,21 +328,17 @@
     const findUsSectionEl = mapFrame?.closest("section");
     if (findUsSectionEl && data.findUsSection) {
       const fu = data.findUsSection;
-      const eb = findUsSectionEl.querySelector(".eyebrow");
-      const h2 = findUsSectionEl.querySelector("h2");
-      const addr = findUsSectionEl.querySelector("p.muted");
+      setTextOrHide(findUsSectionEl.querySelector(".eyebrow"), fu.eyebrow);
+      setTextOrHide(findUsSectionEl.querySelector("h2"), fu.title);
+      setTextOrHide(findUsSectionEl.querySelector("p.muted"), fu.address);
       const btn = findUsSectionEl.querySelector("a[data-directions]");
-
-      if (eb && fu.eyebrow !== undefined) eb.textContent = fu.eyebrow;
-      if (h2 && fu.title !== undefined) h2.textContent = fu.title;
-      if (addr && fu.address !== undefined) addr.textContent = fu.address;
       if (fu.lat && fu.lng) {
         const mapSrc = `https://maps.google.com/maps?q=${encodeURIComponent(fu.lat)},${encodeURIComponent(fu.lng)}&z=17&output=embed`;
         const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fu.lat)},${encodeURIComponent(fu.lng)}`;
         mapFrame.src = mapSrc;
         if (btn) btn.setAttribute("href", dirUrl);
       }
-      if (btn && fu.buttonText) btn.textContent = fu.buttonText;
+      setButtonOrHide(btn, fu.buttonText);
     }
 
     // ------------------------------------------------------------------------
@@ -362,14 +347,10 @@
     const nearbySec = document.querySelector(".nearby-home-reference-section");
     if (nearbySec && data.nearbySection) {
       const ns = data.nearbySection;
-      const eb = nearbySec.querySelector(".eyebrow");
-      const h2 = nearbySec.querySelector("h2");
-      const p = nearbySec.querySelector(".nearby-hero-head p.muted");
+      setTextOrHide(nearbySec.querySelector(".eyebrow"), ns.eyebrow);
+      setTextOrHide(nearbySec.querySelector("h2"), ns.title);
+      setTextOrHide(nearbySec.querySelector(".nearby-hero-head p.muted"), ns.subtitle);
       const grid = nearbySec.querySelector(".nearby-home-reference-grid");
-
-      if (eb && ns.eyebrow !== undefined) eb.textContent = ns.eyebrow;
-      if (h2 && ns.title !== undefined) h2.textContent = ns.title;
-      if (p && ns.subtitle !== undefined) p.textContent = ns.subtitle;
       if (grid && Array.isArray(ns.cards)) {
         grid.innerHTML = ns.cards
           .map(
@@ -402,32 +383,27 @@
     const ctaBox = document.querySelector(".cta");
     if (ctaBox && data.ctaSection) {
       const ct = data.ctaSection;
-      const eb = ctaBox.querySelector(".eyebrow");
-      const h2 = ctaBox.querySelector("h2");
-      const p = ctaBox.querySelector("p");
-      const btn = ctaBox.querySelector("a.btn-light");
-
-      if (eb && ct.eyebrow !== undefined) eb.textContent = ct.eyebrow;
-      if (h2 && ct.title !== undefined) h2.textContent = ct.title;
-      if (p && ct.subtitle !== undefined) p.textContent = ct.subtitle;
-      if (btn) {
-        if (ct.buttonText) btn.textContent = ct.buttonText;
-        if (ct.buttonUrl) btn.setAttribute("href", safeUrl(ct.buttonUrl));
-      }
+      setTextOrHide(ctaBox.querySelector(".eyebrow"), ct.eyebrow);
+      setTextOrHide(ctaBox.querySelector("h2"), ct.title);
+      setTextOrHide(ctaBox.querySelector("p"), ct.subtitle);
+      setButtonOrHide(ctaBox.querySelector("a.btn-light"), ct.buttonText, ct.buttonUrl);
     }
   }
 
-  // Fetch live Home content from /api/home (no-store taaki hamesha fresh aaye)
   async function loadLiveHome() {
     try {
-      const res = await fetch(`/api/home?_t=${Date.now()}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
+      const json = window.__homeCmsFetch
+        ? await window.__homeCmsFetch
+        : await fetch(`/api/home?_t=${Date.now()}`, { cache: "no-store" }).then((r) =>
+            r.ok ? r.json() : null,
+          );
       if (json && json.ok && json.content) {
         applyHomeContent(json.content);
       }
     } catch {
-      // Fallback: agar network slow ya offline ho toh existing HTML default dikhta rahega
+      // Offline / network fallback keeps default HTML
+    } finally {
+      document.documentElement.classList.remove("cms-hydrating");
     }
   }
 

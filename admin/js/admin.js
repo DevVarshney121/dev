@@ -36,7 +36,7 @@
   // Relative path ("images/foo.png") ko /admin page par preview dikhane ke liye
   function previewSrc(src) {
     const clean = String(src || "").trim();
-    if (!clean) return "/images/elite-stay-logo.png";
+    if (!clean) return "";
     if (/^(https?:|data:|blob:|\/)/i.test(clean)) return clean;
     return "/" + clean.replace(/^\.?\//, "");
   }
@@ -441,8 +441,21 @@
     }
   }
 
+  // Save se pehle DOM inputs se latest values homeData me sync karna
+  function flushDomInputsIntoState() {
+    if (!homeData) return;
+    $$("[data-bind]", $("#homeSectionsContainer")).forEach((el) => {
+      setAt(el.dataset.bind, el.value);
+    });
+    $$("[data-bind-bool]", $("#homeSectionsContainer")).forEach((el) => {
+      setAt(el.dataset.bindBool, el.value === "true");
+    });
+    syncDerivedTextFields(true);
+  }
+
   async function saveSection(sectionKey, btnEl) {
     if (!homeData) return;
+    flushDomInputsIntoState();
     const orig = btnEl ? btnEl.innerHTML : "";
     if (btnEl) {
       btnEl.disabled = true;
@@ -471,6 +484,7 @@
 
   $("#saveAllHomeBtn")?.addEventListener("click", async () => {
     if (!homeData) return;
+    flushDomInputsIntoState();
     const btn = $("#saveAllHomeBtn");
     const orig = btn.innerHTML;
     btn.disabled = true;
@@ -524,10 +538,13 @@
 
   function imageUploadField(label, path, sectionKey, full = true) {
     const currentUrl = getAt(path) || "";
+    const resolved = previewSrc(currentUrl);
     return `<div class="field-group ${full ? "full" : ""}">
       <label>${esc(label)}</label>
       <div class="image-upload-row">
-        <img class="img-preview" src="${esc(previewSrc(currentUrl))}" alt="Preview">
+        ${resolved
+          ? `<img class="img-preview" src="${esc(resolved)}" alt="Preview">`
+          : `<div class="img-empty-box">No image</div>`}
         <div class="img-controls">
           <input type="text" data-bind="${esc(path)}" value="${esc(currentUrl)}" placeholder="Image URL or upload below">
           <div class="img-btn-row">
@@ -1028,8 +1045,10 @@
       setAt(bindPath, e.target.value);
       syncDerivedTextFields(true);
       // Update image thumbnail live if URL typed manually
-      const preview = e.target.closest(".image-upload-row")?.querySelector(".img-preview");
-      if (preview) preview.src = previewSrc(e.target.value);
+      const row = e.target.closest(".image-upload-row");
+      const preview = row?.querySelector(".img-preview");
+      const resolved = previewSrc(e.target.value);
+      if (preview && resolved) preview.src = resolved;
     }
   });
 

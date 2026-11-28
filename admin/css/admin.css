@@ -672,6 +672,19 @@ textarea { min-height: 82px; resize: vertical; }
   border: 1px solid rgba(255, 255, 255, 0.12);
   flex-shrink: 0;
 }
+.img-empty-box {
+  width: 96px;
+  height: 70px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
 .img-controls { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 8px; }
 .img-btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
