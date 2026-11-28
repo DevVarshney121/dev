@@ -24,7 +24,7 @@
     contact: null,
   };
   let activeNavView = "overview";
-  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all", gallery: "all", contact: "all" };
+  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all", gallery: "all", contact: "all", property: "all" };
   const collapsedSections = new Set();
 
   // ==========================================================================
@@ -181,6 +181,7 @@
         renderPageEditor(pageKey);
       }
     });
+    if (pagesState.rooms) renderPageEditor("property");
   }
 
   async function initApp() {
@@ -401,6 +402,9 @@
       $("#view-about").hidden = false;
     } else if (navKey === "rooms") {
       $("#view-rooms").hidden = false;
+    } else if (navKey === "property") {
+      $("#view-property").hidden = false;
+      renderPageEditor("property");
     } else if (navKey === "facilities") {
       $("#view-facilities").hidden = false;
     } else if (navKey === "gallery") {
@@ -434,7 +438,7 @@
   $("#sectionSearch")?.addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
     const targetPage =
-      ["about", "rooms", "facilities", "gallery", "contact"].includes(activeNavView) ? activeNavView : "home";
+      ["about", "rooms", "facilities", "gallery", "contact", "property"].includes(activeNavView) ? activeNavView : "home";
     if (query) {
       if (targetPage === "home" && activeNavView !== "home") switchView("home");
       sectionFilterByPage[targetPage] = "all";
@@ -571,6 +575,13 @@
       label: "Contact",
       buildSections: buildContactSections,
     },
+    property: {
+      container: () => $("#propertySectionsContainer"),
+      pills: () => $("#propertySectionPills"),
+      saveAllBtn: () => $("#saveAllPropertyBtn"),
+      label: "Property Page",
+      buildSections: buildPropertySections,
+    },
   };
 
   async function loadPageData(pageKey, skipIfUnchanged = false) {
@@ -585,6 +596,9 @@
       lastServerJson[pageKey] = freshStr;
       pagesState[pageKey] = res.content;
       renderPageEditor(pageKey);
+      if ((pageKey === "rooms" || pageKey === "home") && pagesState.rooms) {
+        renderPageEditor("property");
+      }
     } catch (err) {
       if (!pagesState[pageKey]) {
         showToast(`Failed to load ${pageKey} content: ${err.message}`, "error");
@@ -739,20 +753,26 @@
 
   function flushDomInputsIntoState(pageKey) {
     const container = pageConfigs[pageKey]?.container();
-    if (!pagesState[pageKey] || !container) return;
+    if (!container) return;
+    if (pageKey !== "property" && !pagesState[pageKey]) return;
+    if (pageKey === "property" && !pagesState.rooms && !pagesState.home) return;
     let touchedHome = pageKey === "home";
+    let touchedRooms = pageKey === "rooms";
     $$("[data-bind]", container).forEach((el) => {
       const target = el.closest("[data-target-page]")?.dataset.targetPage || pageKey;
       if (target === "home") touchedHome = true;
+      if (target === "rooms") touchedRooms = true;
       setAt(target, el.dataset.bind, el.value);
     });
     $$("[data-bind-bool]", container).forEach((el) => {
       const target = el.closest("[data-target-page]")?.dataset.targetPage || pageKey;
       if (target === "home") touchedHome = true;
+      if (target === "rooms") touchedRooms = true;
       setAt(target, el.dataset.bindBool, el.value === "true");
     });
-    syncDerivedTextFields(pageKey, true);
+    if (pageKey !== "property") syncDerivedTextFields(pageKey, true);
     if (touchedHome && pageKey !== "home") syncDerivedTextFields("home", true);
+    if (touchedRooms && pageKey !== "rooms") syncDerivedTextFields("rooms", true);
   }
 
   async function savePageSection(pageKey, sectionKey, btnEl, opts = {}) {
@@ -780,8 +800,14 @@
         if (sectionKey === "roomsSection") {
           renderPageEditor("home");
           if (pagesState.about) renderPageEditor("about");
-          if (pagesState.rooms) renderPageEditor("rooms");
+          if (pagesState.rooms) {
+            renderPageEditor("rooms");
+            renderPageEditor("property");
+          }
         }
+      } else if (pageKey === "rooms") {
+        renderPageEditor("rooms");
+        renderPageEditor("property");
       } else if (flushFrom !== pageKey && pagesState[flushFrom]) {
         renderPageEditor(flushFrom);
       }
@@ -797,6 +823,55 @@
   }
 
   async function saveAllPage(pageKey, btnEl) {
+    if (pageKey === "property") {
+      if (!pagesState.rooms) return;
+      flushDomInputsIntoState("property");
+      const orig = btnEl ? btnEl.innerHTML : "";
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Saving All...`;
+      }
+      try {
+        const [roomsRes, homeRes] = await Promise.all([
+          apiJson(`/api/page?key=rooms`, {
+            method: "POST",
+            body: JSON.stringify({ content: pagesState.rooms }),
+          }),
+          pagesState.home?.roomsSection
+            ? apiJson(`/api/page?key=home`, {
+                method: "POST",
+                body: JSON.stringify({
+                  sectionKey: "roomsSection",
+                  sectionData: pagesState.home.roomsSection,
+                }),
+              })
+            : Promise.resolve(null),
+        ]);
+        lastServerJson.rooms = JSON.stringify(roomsRes.content || {});
+        pagesState.rooms = roomsRes.content;
+        writeSiteCmsCache("rooms", roomsRes.content, roomsRes.updatedAt);
+        if (homeRes) {
+          lastServerJson.home = JSON.stringify(homeRes.content || {});
+          pagesState.home = homeRes.content;
+          writeSiteCmsCache("home", homeRes.content, homeRes.updatedAt);
+          updateOverviewStats(homeRes.updatedAt);
+          renderPageEditor("home");
+          if (pagesState.about) renderPageEditor("about");
+        }
+        renderPageEditor("rooms");
+        renderPageEditor("property");
+        showToast("All Property Page sections saved & live!");
+      } catch (err) {
+        showToast(err.message, "error");
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = orig;
+        }
+      }
+      return;
+    }
+
     if (!pagesState[pageKey]) return;
     flushDomInputsIntoState(pageKey);
     const orig = btnEl ? btnEl.innerHTML : "";
@@ -962,10 +1037,15 @@
   function renderPageEditor(pageKey) {
     const cfg = pageConfigs[pageKey];
     const container = cfg?.container();
-    const data = pagesState[pageKey];
+    const data = pageKey === "property" ? pagesState.rooms : pagesState[pageKey];
     if (!cfg || !container || !data) return;
 
-    syncDerivedTextFields(pageKey, false);
+    if (pageKey === "property") {
+      syncDerivedTextFields("rooms", false);
+      if (pagesState.home) syncDerivedTextFields("home", false);
+    } else {
+      syncDerivedTextFields(pageKey, false);
+    }
     container.innerHTML = cfg.buildSections(data).join("");
     applySectionVisibility(pageKey);
   }
@@ -1033,6 +1113,7 @@
     galleryItem: () => ({ category: "exterior", caption: "New PG Photo", src: "images/PG Exterior.png", alt: "The Elite Stay PG & Hostel" }),
     contactCard: () => ({ icon: "☎", title: "New Contact", value: "Add phone, email or info" }),
     quickInquiryCard: () => ({ image: "images/3 Seater Room.jpeg", title: "New Inquiry Option", description: "Explain how residents can inquire.", buttonText: "Inquire →", buttonUrl: "#contact-form" }),
+    overviewPara: () => ({ heading: "New Section Point:", text: "Describe room comfort, storage or amenities for residents." }),
   };
 
   // Wire shared events for any configured page (Home, About, Rooms, etc.)
@@ -1791,6 +1872,31 @@
     ];
   }
 
+  function buildRoomDetailsEditorBody(p, data) {
+    return `<div class="form-2col">
+      ${textareaField(p, "Property Amenities List (one per line)", "roomDetailsSection.amenitiesText")}
+    </div>
+    <div class="sub-heading-row">
+      <h4>Room Detail Profiles (${(data.roomDetailsSection?.rooms || []).length})</h4>
+      <button type="button" class="btn-outline-gold" data-add-item="roomDetailsSection.rooms" data-template="roomDetail">+ Add Room Detail</button>
+    </div>
+    <div class="items-list">
+      ${(data.roomDetailsSection?.rooms || []).map((rm, i, arr) => `<div class="item-card">
+        <div class="item-card-head"><strong>${esc(rm.name || `Room #${i + 1}`)} (${esc(rm.slug)})</strong>${itemToolbar("roomDetailsSection.rooms", i, arr.length)}</div>
+        <div class="form-2col">
+          ${textField(p, "Room Name (Matches Card Title)", `roomDetailsSection.rooms.${i}.name`)}
+          ${textField(p, "Room Type", `roomDetailsSection.rooms.${i}.type`)}
+          ${textField(p, "Furnishing", `roomDetailsSection.rooms.${i}.furnishing`)}
+          ${textField(p, "Cooling", `roomDetailsSection.rooms.${i}.cooling`)}
+          ${textField(p, "Washroom", `roomDetailsSection.rooms.${i}.washroom`)}
+          ${textField(p, "Preference", `roomDetailsSection.rooms.${i}.preference`)}
+          ${textareaField(p, "Room Summary Description", `roomDetailsSection.rooms.${i}.description`)}
+          ${videoUploadField(p, "Room Tour Video (MP4)", `roomDetailsSection.rooms.${i}.videoUrl`, "videos")}
+        </div>
+      </div>`).join("")}
+    </div>`;
+  }
+
   function buildRoomsSections(data) {
     const p = "rooms";
     const sharedHome = pagesState.home || { roomsSection: { cards: [] } };
@@ -1832,28 +1938,7 @@
       sectionWrapper(
         p, 4, "roomDetailsSection", "Room Details Page & Tour Videos (property.html)",
         "View Details kholne par dikhne wali extra details, amenities aur room-tour video",
-        `<div class="form-2col">
-          ${textareaField(p, "Property Amenities List (one per line)", "roomDetailsSection.amenitiesText")}
-        </div>
-        <div class="sub-heading-row">
-          <h4>Room Detail Profiles (${(data.roomDetailsSection?.rooms || []).length})</h4>
-          <button type="button" class="btn-outline-gold" data-add-item="roomDetailsSection.rooms" data-template="roomDetail">+ Add Room Detail</button>
-        </div>
-        <div class="items-list">
-          ${(data.roomDetailsSection?.rooms || []).map((rm, i, arr) => `<div class="item-card">
-            <div class="item-card-head"><strong>${esc(rm.name || `Room #${i + 1}`)} (${esc(rm.slug)})</strong>${itemToolbar("roomDetailsSection.rooms", i, arr.length)}</div>
-            <div class="form-2col">
-              ${textField(p, "Room Name (Matches Card Title)", `roomDetailsSection.rooms.${i}.name`)}
-              ${textField(p, "Room Type", `roomDetailsSection.rooms.${i}.type`)}
-              ${textField(p, "Furnishing", `roomDetailsSection.rooms.${i}.furnishing`)}
-              ${textField(p, "Cooling", `roomDetailsSection.rooms.${i}.cooling`)}
-              ${textField(p, "Washroom", `roomDetailsSection.rooms.${i}.washroom`)}
-              ${textField(p, "Preference", `roomDetailsSection.rooms.${i}.preference`)}
-              ${textareaField(p, "Room Summary Description", `roomDetailsSection.rooms.${i}.description`)}
-              ${videoUploadField(p, "Room Tour Video (MP4)", `roomDetailsSection.rooms.${i}.videoUrl`, "videos")}
-            </div>
-          </div>`).join("")}
-        </div>`,
+        buildRoomDetailsEditorBody(p, data),
       ),
       sectionWrapper(
         p, 5, "galleryStripSection", "Room Gallery Strip",
@@ -2399,6 +2484,83 @@
     ];
   }
 
+  // ==========================================================================
+  // 6G. PROPERTY DETAILS PAGE (property.html)
+  // ==========================================================================
+  function buildPropertySections(data) {
+    const r = "rooms";
+    const sharedHome = pagesState.home || { roomsSection: { cards: [] } };
+    return [
+      sectionWrapper(
+        "property", 1, "propertySummarySection", "Summary Card Labels & Room Tour Header",
+        "Property page ke right sidebar card, buttons aur Video section ke headings",
+        `<div class="form-2col">
+          ${textField(r, "Summary Card Eyebrow", "propertySummarySection.eyebrow")}
+          ${textField(r, "Location Label", "propertySummarySection.locationText")}
+          ${textField(r, "Enquiry Button Text", "propertySummarySection.bookBtnText")}
+          ${textField(r, "Location Button Text", "propertySummarySection.mapBtnText")}
+          ${textField(r, "Room Tour Eyebrow", "propertySummarySection.tourEyebrow")}
+          ${textareaField(r, "Room Tour Description", "propertySummarySection.tourSubtitle")}
+        </div>`,
+        "rooms",
+      ),
+      sectionWrapper(
+        "property", 2, "roomsSection", "Gallery Cover & Extra Detail Photos (Synced)",
+        "Har room ki main photo aur extra gallery photos jo property.html par left side dikhti hain",
+        buildSharedRoomCardsBody(sharedHome),
+        "home",
+      ),
+      sectionWrapper(
+        "property", 3, "roomDetailsSection", "Per-Room Specs, Tour Videos & Amenities",
+        "Har room ke specification rows, room tour MP4 video aur 12 amenities",
+        buildRoomDetailsEditorBody(r, data),
+        "rooms",
+      ),
+      sectionWrapper(
+        "property", 4, "propertyOverviewSection", "Overview Section & Amenities Headings",
+        "Overview section ({{room}} likhne par current room ka naam automatic aayega) aur paragraphs",
+        `<div class="form-2col">
+          ${textField(r, "Overview Eyebrow", "propertyOverviewSection.overviewEyebrow")}
+          ${textField(r, "Overview Heading", "propertyOverviewSection.overviewTitle")}
+          ${textareaField(r, "Overview Intro ({{room}} auto replaces room name)", "propertyOverviewSection.overviewIntro")}
+          ${textField(r, "Amenities Section Eyebrow", "propertyOverviewSection.amenitiesEyebrow")}
+          ${textField(r, "Amenities Section Title", "propertyOverviewSection.amenitiesTitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Overview Paragraphs (${(data.propertyOverviewSection?.paragraphs || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="propertyOverviewSection.paragraphs" data-template="overviewPara">+ Add Paragraph</button>
+        </div>
+        <div class="items-list">
+          ${(data.propertyOverviewSection?.paragraphs || []).map((pr, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Paragraph #${i + 1}: ${esc(pr.heading)}</strong>${itemToolbar("propertyOverviewSection.paragraphs", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(r, "Bold Heading", `propertyOverviewSection.paragraphs.${i}.heading`, true)}
+              ${textareaField(r, "Paragraph Content", `propertyOverviewSection.paragraphs.${i}.text`)}
+            </div>
+          </div>`).join("")}
+        </div>`,
+        "rooms",
+      ),
+      sectionWrapper(
+        "property", 5, "propertyCtaSection", "Location Heading, Mid Enquiry & Other Rooms",
+        "Map heading (lat/lng Home -> Find Us Map se sync hota hai), Enquiry card aur Explore Other Rooms headings",
+        `<div class="form-2col">
+          ${textField(r, "Location Eyebrow", "propertyCtaSection.locationEyebrow")}
+          ${textField(r, "Location Heading", "propertyCtaSection.locationTitle")}
+          ${textField(r, "Enquiry Box Eyebrow", "propertyCtaSection.enquiryEyebrow")}
+          ${textField(r, "Enquiry Box Title", "propertyCtaSection.enquiryTitle")}
+          ${textareaField(r, "Enquiry Box Subtitle", "propertyCtaSection.enquirySubtitle")}
+          ${textField(r, "Enquiry Box Button Text", "propertyCtaSection.enquiryBtnText")}
+          ${textField(r, "Other Rooms Eyebrow", "propertyCtaSection.otherEyebrow")}
+          ${textField(r, "Other Rooms Title", "propertyCtaSection.otherTitle")}
+          ${textareaField(r, "Other Rooms Subtitle", "propertyCtaSection.otherSubtitle")}
+          ${textField(r, "Other Room Card Summary Line", "propertyCtaSection.otherCardSummary", true)}
+        </div>`,
+        "rooms",
+      ),
+    ];
+  }
+
   // Wire all active page editors and boot the app
   wirePageEditor("home");
   wirePageEditor("about");
@@ -2406,5 +2568,6 @@
   wirePageEditor("facilities");
   wirePageEditor("gallery");
   wirePageEditor("contact");
+  wirePageEditor("property");
   initApp();
 })();

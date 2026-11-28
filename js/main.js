@@ -258,12 +258,35 @@ if (propertyRoot) {
           : `<p class="muted" style="padding:20px">No image set for this room.</p>`;
       }
 
+      const ps = roomsCmsContent?.propertySummarySection || {};
+      const po = roomsCmsContent?.propertyOverviewSection || {};
+      const pc = roomsCmsContent?.propertyCtaSection || {};
+      const escHtml = val => String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+      const withRoomToken = txt => String(txt || "").replace(/\{\{\s*room\s*\}\}/gi, room.name.toLowerCase());
+
+      const summaryCard = propertyRoot.querySelector(".property-summary");
+      if (summaryCard) {
+        const sumEyebrow = summaryCard.querySelector(".eyebrow");
+        if (sumEyebrow && ps.eyebrow !== undefined) sumEyebrow.textContent = ps.eyebrow;
+        const sumLoc = summaryCard.querySelector(".property-location");
+        if (sumLoc && ps.locationText !== undefined) sumLoc.textContent = ps.locationText;
+        const sumBookBtn = summaryCard.querySelector("[data-property-book]");
+        if (sumBookBtn && ps.bookBtnText !== undefined) sumBookBtn.textContent = ps.bookBtnText;
+        const sumMapBtn = summaryCard.querySelector(".property-map");
+        if (sumMapBtn && ps.mapBtnText !== undefined) sumMapBtn.textContent = ps.mapBtnText;
+      }
+
       propertyRoot.querySelector("[data-property-title]").textContent = room.name;
       const priceEl = propertyRoot.querySelector("[data-property-price]");
       if (priceEl) {
         const hasPrice = Boolean(String(room.price || "").trim());
         priceEl.innerHTML = hasPrice
-          ? `${room.price}<small> ${room.priceUnit || "/ month"}</small>`
+          ? `${escHtml(room.price)}<small> ${escHtml(room.priceUnit || "/ month")}</small>`
           : "";
         priceEl.hidden = !hasPrice;
         priceEl.style.display = hasPrice ? "" : "none";
@@ -279,20 +302,53 @@ if (propertyRoot) {
         if (label === "Washroom" && valEl) valEl.textContent = room.washroom;
       });
 
+      const amenitiesSec = propertyRoot.querySelector("#amenities");
+      if (amenitiesSec) {
+        const amEyebrow = amenitiesSec.querySelector(".eyebrow");
+        const amTitle = amenitiesSec.querySelector("h2");
+        if (amEyebrow && po.amenitiesEyebrow !== undefined) amEyebrow.textContent = po.amenitiesEyebrow;
+        if (amTitle && po.amenitiesTitle !== undefined) amTitle.textContent = po.amenitiesTitle;
+      }
       const amenitiesWrap = propertyRoot.querySelector(".property-amenities");
       const liveAmenities = roomsCmsContent?.roomDetailsSection?.amenities;
       if (amenitiesWrap && Array.isArray(liveAmenities)) {
-        amenitiesWrap.innerHTML = liveAmenities.map(a => `<div>${a}</div>`).join("");
+        amenitiesWrap.innerHTML = liveAmenities.map(a => `<div>${escHtml(a)}</div>`).join("");
       }
 
       const breakdown = propertyRoot.querySelector("[data-property-breakdown]");
       if (breakdown) breakdown.innerHTML = commonBreakdown.map(card=>`<article class="property-breakdown-card"><div class="property-breakdown-icon">${card.icon}</div><h3>${card.title}</h3><ul>${card.items.map(item=>`<li>${item}</li>`).join("")}</ul></article>`).join("");
       const breakdownTitle = propertyRoot.querySelector("[data-property-breakdown-title]");
       if (breakdownTitle) breakdownTitle.textContent = `What’s Inside Your ${room.name}`;
-      propertyRoot.querySelector("[data-property-overview-title]").textContent = `Comfortable Living at The Elite Stay PG & Hostel`;
-      propertyRoot.querySelector("[data-property-overview-intro]").textContent = `Explore this complete ${room.name.toLowerCase()} accommodation in Beta 1, Greater Noida. Confirm current availability, deposit, food and other charges with management before booking.`;
+
+      const overviewSec = propertyRoot.querySelector("#overview");
+      if (overviewSec) {
+        const ovEyebrow = overviewSec.querySelector(".eyebrow");
+        if (ovEyebrow && po.overviewEyebrow !== undefined) ovEyebrow.textContent = po.overviewEyebrow;
+      }
+      propertyRoot.querySelector("[data-property-overview-title]").textContent = po.overviewTitle
+        ? withRoomToken(po.overviewTitle)
+        : "Comfortable Living at The Elite Stay PG & Hostel";
+      propertyRoot.querySelector("[data-property-overview-intro]").textContent = po.overviewIntro
+        ? withRoomToken(po.overviewIntro)
+        : `Explore this complete ${room.name.toLowerCase()} accommodation in Beta 1, Greater Noida. Confirm current availability, deposit, food and other charges with management before booking.`;
       const overviewCopy = propertyRoot.querySelector("[data-property-overview-copy]");
-      if (overviewCopy) overviewCopy.innerHTML = `<p><strong>Room Space & Comfort:</strong> The ${room.name.toLowerCase()} is designed for students and working professionals who want a clean, comfortable and well-managed stay. Residents get an individual bed, comfortable mattress, pillow and fresh bedsheet, with a choice of <strong>Balcony</strong> or <strong>Non-Balcony</strong> preference depending on availability.</p><p><strong>Furniture, Study Setup & Personal Almirah:</strong> Every resident gets personal storage with an individual lock, along with a dedicated <strong>study table and chair</strong> for study, assignments or work-from-home use.</p><p><strong>AC, Geyser & Attached Washroom:</strong> The room is equipped with <strong>AC</strong> for comfortable living. Every room has an <strong>Attached Washroom</strong> and access to a 24×7 geyser for hot water, along with regular housekeeping and continuous water supply.</p><p><strong>Homey Meals, High-Speed Wi-Fi & 24×7 Security:</strong> The stay includes high-speed Wi-Fi, nutritious <strong>3-time meals</strong>, RO drinking water, 24×7 power backup, daily housekeeping and CCTV/security support.</p>`;
+      if (overviewCopy) {
+        if (Array.isArray(po.paragraphs) && po.paragraphs.length) {
+          overviewCopy.innerHTML = po.paragraphs
+            .map(pItem => `<p>${pItem.heading ? `<strong>${escHtml(pItem.heading)}</strong> ` : ""}${escHtml(withRoomToken(pItem.text))}</p>`)
+            .join("");
+        } else {
+          overviewCopy.innerHTML = `<p><strong>Room Space & Comfort:</strong> The ${room.name.toLowerCase()} is designed for students and working professionals who want a clean, comfortable and well-managed stay. Residents get an individual bed, comfortable mattress, pillow and fresh bedsheet, with a choice of <strong>Balcony</strong> or <strong>Non-Balcony</strong> preference depending on availability.</p><p><strong>Furniture, Study Setup & Personal Almirah:</strong> Every resident gets personal storage with an individual lock, along with a dedicated <strong>study table and chair</strong> for study, assignments or work-from-home use.</p><p><strong>AC, Geyser & Attached Washroom:</strong> The room is equipped with <strong>AC</strong> for comfortable living. Every room has an <strong>Attached Washroom</strong> and access to a 24×7 geyser for hot water, along with regular housekeeping and continuous water supply.</p><p><strong>Homey Meals, High-Speed Wi-Fi & 24×7 Security:</strong> The stay includes high-speed Wi-Fi, nutritious <strong>3-time meals</strong>, RO drinking water, 24×7 power backup, daily housekeeping and CCTV/security support.</p>`;
+        }
+      }
+
+      const videoCard = propertyRoot.querySelector(".property-video-card");
+      if (videoCard) {
+        const vEyebrow = videoCard.querySelector(".eyebrow");
+        const vSub = videoCard.querySelector("p.muted");
+        if (vEyebrow && ps.tourEyebrow !== undefined) vEyebrow.textContent = ps.tourEyebrow;
+        if (vSub && ps.tourSubtitle !== undefined) vSub.textContent = ps.tourSubtitle;
+      }
       const videoWrap = propertyRoot.querySelector("[data-property-video]");
       const videoTitle = propertyRoot.querySelector("[data-property-video-title]");
       const videoSrc = String(room.videoUrl || "").trim();
@@ -300,13 +356,43 @@ if (propertyRoot) {
       if (videoWrap) {
         videoWrap.innerHTML = videoSrc
           ? `<video controls playsinline preload="metadata" poster="${images[0] || ""}"><source src="${videoSrc}" type="video/mp4">Your browser does not support the video tag.</video>`
-          : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${room.name} Video</strong><small>Admin Dashboard → Rooms → Details &amp; Videos me jaakar is room ka video upload ya link add karein.</small></div>`;
+          : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${escHtml(room.name)} Video</strong><small>Admin Dashboard → Property Details me jaakar is room ka video upload ya link add karein.</small></div>`;
+      }
+
+      const locationSec = propertyRoot.querySelector("#location");
+      if (locationSec) {
+        const locEyebrow = locationSec.querySelector(".eyebrow");
+        const locHeading = locationSec.querySelector("h2");
+        if (locEyebrow && pc.locationEyebrow !== undefined) locEyebrow.textContent = pc.locationEyebrow;
+        if (locHeading && pc.locationTitle !== undefined) locHeading.textContent = pc.locationTitle;
+      }
+
+      const enquirySec = propertyRoot.querySelector("#enquiry");
+      if (enquirySec) {
+        const eqEyebrow = enquirySec.querySelector(".eyebrow");
+        const eqTitle = enquirySec.querySelector("h2");
+        const eqSub = enquirySec.querySelector("p.muted");
+        const eqBtn = enquirySec.querySelector("[data-property-book]");
+        if (eqEyebrow && pc.enquiryEyebrow !== undefined) eqEyebrow.textContent = pc.enquiryEyebrow;
+        if (eqTitle && pc.enquiryTitle !== undefined) eqTitle.textContent = pc.enquiryTitle;
+        if (eqSub && pc.enquirySubtitle !== undefined) eqSub.textContent = pc.enquirySubtitle;
+        if (eqBtn && pc.enquiryBtnText !== undefined) eqBtn.textContent = pc.enquiryBtnText;
       }
 
       propertyRoot.querySelectorAll("[data-property-book]").forEach(btn => {
         btn.onclick = () => openRoomEnquiry(room.name, room.price);
       });
 
+      const otherSec = propertyRoot.querySelector(".property-other-rooms-section");
+      if (otherSec) {
+        const otEyebrow = otherSec.querySelector(".eyebrow");
+        const otTitle = otherSec.querySelector("h2");
+        const otSub = otherSec.querySelector("p.muted");
+        if (otEyebrow && pc.otherEyebrow !== undefined) otEyebrow.textContent = pc.otherEyebrow;
+        if (otTitle && pc.otherTitle !== undefined) otTitle.textContent = pc.otherTitle;
+        if (otSub && pc.otherSubtitle !== undefined) otSub.textContent = pc.otherSubtitle;
+      }
+      const otherSummary = pc.otherCardSummary || "Fully furnished • AC • Attached Washroom";
       const otherRoomsWrap = propertyRoot.querySelector("[data-other-rooms]");
       if (otherRoomsWrap) {
         const otherList = cmsCards.length
@@ -330,14 +416,14 @@ if (propertyRoot) {
               }));
 
         otherRoomsWrap.innerHTML = otherList.map(item => `<article class="property-other-room-card">
-            ${item.image ? `<div class="property-other-room-image"><img src="${item.image}" alt="${item.name}" loading="lazy"></div>` : ""}
+            ${item.image ? `<div class="property-other-room-image"><img src="${escHtml(item.image)}" alt="${escHtml(item.name)}" loading="lazy"></div>` : ""}
             <div class="property-other-room-body">
               <span class="eyebrow">ROOM OPTION</span>
-              <h3>${item.name}</h3>
-              ${item.price ? `<div class="property-other-room-price">${item.price}<small> ${item.priceUnit}</small></div>` : ""}
-              <p>Fully furnished • AC • Attached Washroom</p>
+              <h3>${escHtml(item.name)}</h3>
+              ${item.price ? `<div class="property-other-room-price">${escHtml(item.price)}<small> ${escHtml(item.priceUnit)}</small></div>` : ""}
+              <p>${escHtml(otherSummary)}</p>
               <div class="property-other-room-actions">
-                <button class="btn" type="button" data-other-room-enquiry data-room-name="${item.name}" data-room-price="${item.price}">Enquiry</button>
+                <button class="btn" type="button" data-other-room-enquiry data-room-name="${escHtml(item.name)}" data-room-price="${escHtml(item.price)}">Enquiry</button>
                 <a class="btn btn-outline" href="property.html?room=${encodeURIComponent(item.slug)}">View Details →</a>
               </div>
             </div>

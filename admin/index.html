@@ -143,6 +143,9 @@
         <button type="button" class="nav-item" data-nav="rooms">
           <i class="fa-solid fa-bed"></i><span>Rooms</span>
         </button>
+        <button type="button" class="nav-item" data-nav="property">
+          <i class="fa-solid fa-building"></i><span>Property Details</span>
+        </button>
         <button type="button" class="nav-item" data-nav="facilities">
           <i class="fa-solid fa-utensils"></i><span>Facilities</span>
         </button>
@@ -250,7 +253,7 @@
           <div class="panel-box">
             <div class="panel-title-row">
               <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
-              <span class="phase-badge">All 6 Pages Active (Complete Website CMS)</span>
+              <span class="phase-badge">All 7 Pages Active (Including Property Details)</span>
             </div>
 
             <div class="page-cards-grid">
@@ -304,6 +307,15 @@
                 <div class="ps-text">
                   <strong>Contact Page</strong>
                   <small>Hero, Call/Email/WhatsApp Cards, Form &amp; Location Map, FAQs &amp; CTA</small>
+                </div>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+              </button>
+
+              <button type="button" class="page-shortcut active-card" data-jump="property">
+                <div class="ps-icon"><i class="fa-solid fa-building"></i></div>
+                <div class="ps-text">
+                  <strong>Property Details Page</strong>
+                  <small>Gallery Photos, Room Tour Videos, Overview Copy, Amenities &amp; Enquiry CTA</small>
                 </div>
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
@@ -526,6 +538,35 @@
           </div>
 
           <div id="contactSectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW B7: PROPERTY DETAILS PAGE (property.html) -->
+        <section id="view-property" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Property Details Page Management</h2>
+              <p>Har room ke View Details page (photos gallery, specs, tour video, overview, amenities aur enquiry banners) yahan se manage karein.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/property.html?room=3-seater-room" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live Property
+              </a>
+              <button type="button" id="saveAllPropertyBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <div id="propertySectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (5)</button>
+            <button type="button" class="pill-btn" data-sec-filter="propertySummarySection">1. Summary &amp; Tour Header</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomsSection">2. Room Photos (Synced)</button>
+            <button type="button" class="pill-btn" data-sec-filter="roomDetailsSection">3. Specs, Videos &amp; Amenities</button>
+            <button type="button" class="pill-btn" data-sec-filter="propertyOverviewSection">4. Overview &amp; Amenities</button>
+            <button type="button" class="pill-btn" data-sec-filter="propertyCtaSection">5. Location, Enquiry &amp; Others</button>
+          </div>
+
+          <div id="propertySectionsContainer" class="sections-stack"></div>
         </section>
 
         <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->
