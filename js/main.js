@@ -140,8 +140,12 @@ const ROOM_MEDIA = {
   ]
 };
 
-// Home page ke room images js/home-cms.js handle karta hai (purani images flash na hon)
-if (!document.body.classList.contains("page-home")) {
+// Home, About aur Rooms pages ke room cards js/home-cms.js se live sync hote hain
+const isCmsRoomsPage =
+  document.body.classList.contains("page-home") ||
+  document.body.classList.contains("page-about") ||
+  document.body.classList.contains("page-rooms");
+if (!isCmsRoomsPage) {
   document.querySelectorAll("[data-room-card]").forEach(card => {
     const title = card.querySelector("h3")?.textContent.trim();
     const images = ROOM_MEDIA[title];
@@ -219,19 +223,16 @@ if (propertyRoot) {
       description: baseRoom.description
     } : { ...baseRoom, priceUnit: "/ month" };
 
-    // Gallery images: agar Admin me image change ya remove hui hai toh exact updated image dikhao
+    // Gallery images: updated cover image sabse pehle + extra detail photos bhi intact rahein
     const gallery = propertyRoot.querySelector("[data-property-gallery]");
     let images = ROOM_MEDIA[room.name] || ROOM_MEDIA["4 Seater Room"] || [];
     if (cmsRoom) {
-      const customImg = String(cmsRoom.image || "").trim();
-      const origDefault = defaultImageBySlug[requested];
-      if (!customImg) {
-        images = [];
-      } else if (customImg !== origDefault) {
-        images = [customImg];
-      } else {
-        images = [customImg, ...images.filter(src => src !== customImg)];
-      }
+      const mainImg = String(cmsRoom.image || "").trim();
+      const extras = Array.isArray(cmsRoom.extraImages)
+        ? cmsRoom.extraImages.map(s => String(s || "").trim()).filter(Boolean)
+        : [];
+      const merged = [mainImg, ...extras].filter(Boolean);
+      images = Array.from(new Set(merged));
     }
     if (gallery) {
       gallery.innerHTML = images.length

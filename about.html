@@ -15,6 +15,19 @@
   <title>About The Elite Stay PG & Hostel | The Elite Stay PG & Hostel</title>
   <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    html.cms-hydrating body.page-about .rooms-grid { opacity: 0; }
+    body.page-about .rooms-grid { transition: opacity 0.14s ease; }
+  </style>
+  <script>
+    document.documentElement.classList.add("cms-hydrating");
+    window.__homeCmsFetch = fetch("/api/home?_t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+    setTimeout(function () {
+      document.documentElement.classList.remove("cms-hydrating");
+    }, 2500);
+  </script>
 </head>
 
 <body class="page-about">
@@ -451,6 +464,7 @@
     </div>
   </div>
   <script src="js/main.js"></script>
+  <script src="js/home-cms.js"></script>
 </body>
 
 </html>

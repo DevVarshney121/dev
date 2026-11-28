@@ -8,7 +8,12 @@
 (function () {
   "use strict";
 
-  if (!document.body.classList.contains("page-home")) return;
+  const isHomePage = document.body.classList.contains("page-home");
+  const hasRoomsSync =
+    isHomePage ||
+    document.body.classList.contains("page-about") ||
+    document.body.classList.contains("page-rooms");
+  if (!hasRoomsSync) return;
 
   function esc(val) {
     return String(val ?? "")
@@ -52,8 +57,86 @@
     }
   }
 
+  // Shared Room Cards Sync (Home, About, aur Rooms sabhi pages par same cards)
+  function applySharedRoomCards(data) {
+    const roomsGrid = document.querySelector(".rooms-grid");
+    const roomsSectionEl = roomsGrid?.closest("section");
+    if (!roomsSectionEl || !roomsGrid || !data?.roomsSection) return;
+
+    const rs = data.roomsSection;
+    if (isHomePage) {
+      const head = roomsSectionEl.querySelector(".section-head");
+      if (head) {
+        setTextOrHide(head.querySelector(".eyebrow"), rs.eyebrow);
+        setTextOrHide(head.querySelector("h2"), rs.title);
+        setTextOrHide(head.querySelector("p"), rs.subtitle);
+        setButtonOrHide(head.querySelector("a.text-link"), rs.viewAllText, rs.viewAllUrl);
+      }
+      setTextOrHide(roomsSectionEl.querySelector("p.muted"), rs.disclaimer);
+    }
+
+    if (Array.isArray(rs.cards)) {
+      roomsGrid.innerHTML = rs.cards
+        .map((card) => {
+          const hasPrice = Boolean(String(card.price || "").trim());
+          const badgeHtml =
+            card.showBadge !== false && String(card.badge || "").trim()
+              ? ` <span class="badge-demo">${esc(card.badge)}</span>`
+              : "";
+          const unitHtml =
+            hasPrice && String(card.priceUnit || "").trim()
+              ? ` ${esc(card.priceUnit)}`
+              : "";
+          const priceHtml =
+            hasPrice || badgeHtml
+              ? `<div class="price">${esc(card.price || "")}<small>${unitHtml}${badgeHtml}</small></div>`
+              : "";
+          const featuresHtml = (card.features || [])
+            .map((f) => `<span>${esc(f)}</span>`)
+            .join("");
+          const hasImg = Boolean(String(card.image || "").trim());
+          const imgHtml = hasImg
+            ? `<div class="card-image"><img src="${esc(safeUrl(card.image))}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1"></div>`
+            : "";
+          return `<article class="card" data-room-card="${esc(card.filterKey || "4")}">
+            ${imgHtml}
+            <div class="card-body">
+              <h3>${esc(card.title)}</h3>
+              ${priceHtml}
+              <div class="features">${featuresHtml}</div>
+              <div class="room-card-actions">
+                ${String(card.submitText ?? "Submit").trim() ? `<button class="btn" type="button" data-room-submit="${esc(card.title)}" data-room-price="${esc(card.price || "")}">${esc(card.submitText || "Submit")}</button>` : ""}
+                ${String(card.detailsText ?? "View Details →").trim() ? `<button class="btn btn-outline" type="button" data-room-details="${esc(card.title)}">${esc(card.detailsText || "View Details →")}</button>` : ""}
+              </div>
+            </div>
+          </article>`;
+        })
+        .join("");
+
+      // Rooms page par active filter re-apply aur compare table price sync
+      const activeFilter = document.querySelector("[data-room-filter].active")?.dataset.roomFilter;
+      if (activeFilter && activeFilter !== "all") {
+        roomsGrid.querySelectorAll("[data-room-card]").forEach((card) => {
+          card.hidden = card.dataset.roomCard !== activeFilter;
+        });
+      }
+      const compareRow = document.querySelector(".property-compare-table tbody tr:first-child");
+      if (compareRow) {
+        const tds = compareRow.querySelectorAll("td");
+        ["4", "3", "2", "1"].forEach((key, idx) => {
+          const matched = rs.cards.find((c) => String(c.filterKey) === key);
+          if (matched && tds[idx]) {
+            tds[idx].textContent = matched.price || "On Request";
+          }
+        });
+      }
+    }
+  }
+
   function applyHomeContent(data) {
     if (!data || typeof data !== "object") return;
+    applySharedRoomCards(data);
+    if (!isHomePage) return;
 
     // ------------------------------------------------------------------------
     // 1. HERO BANNER
@@ -122,60 +205,8 @@
     }
 
     // ------------------------------------------------------------------------
-    // 3. ROOM CARDS
+    // 3. ROOM CARDS (Already hydrated by applySharedRoomCards above)
     // ------------------------------------------------------------------------
-    const roomsGrid = document.querySelector(".rooms-grid");
-    const roomsSectionEl = roomsGrid?.closest("section");
-    if (roomsSectionEl && roomsGrid && data.roomsSection) {
-      const rs = data.roomsSection;
-      const head = roomsSectionEl.querySelector(".section-head");
-      if (head) {
-        setTextOrHide(head.querySelector(".eyebrow"), rs.eyebrow);
-        setTextOrHide(head.querySelector("h2"), rs.title);
-        setTextOrHide(head.querySelector("p"), rs.subtitle);
-        setButtonOrHide(head.querySelector("a.text-link"), rs.viewAllText, rs.viewAllUrl);
-      }
-
-      if (Array.isArray(rs.cards)) {
-        roomsGrid.innerHTML = rs.cards
-          .map((card) => {
-            const hasPrice = Boolean(String(card.price || "").trim());
-            const badgeHtml =
-              card.showBadge !== false && String(card.badge || "").trim()
-                ? ` <span class="badge-demo">${esc(card.badge)}</span>`
-                : "";
-            const unitHtml = hasPrice && String(card.priceUnit || "").trim()
-              ? ` ${esc(card.priceUnit)}`
-              : "";
-            const priceHtml =
-              hasPrice || badgeHtml
-                ? `<div class="price">${esc(card.price || "")}<small>${unitHtml}${badgeHtml}</small></div>`
-                : "";
-            const featuresHtml = (card.features || [])
-              .map((f) => `<span>${esc(f)}</span>`)
-              .join("");
-            const hasImg = Boolean(String(card.image || "").trim());
-            const imgHtml = hasImg
-              ? `<div class="card-image"><img src="${esc(safeUrl(card.image))}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1"></div>`
-              : "";
-            return `<article class="card" data-room-card="${esc(card.filterKey || "4")}">
-              ${imgHtml}
-              <div class="card-body">
-                <h3>${esc(card.title)}</h3>
-                ${priceHtml}
-                <div class="features">${featuresHtml}</div>
-                <div class="room-card-actions">
-                  ${String(card.submitText ?? "Submit").trim() ? `<button class="btn" type="button" data-room-submit="${esc(card.title)}" data-room-price="${esc(card.price || "")}">${esc(card.submitText || "Submit")}</button>` : ""}
-                  ${String(card.detailsText ?? "View Details →").trim() ? `<button class="btn btn-outline" type="button" data-room-details="${esc(card.title)}">${esc(card.detailsText || "View Details →")}</button>` : ""}
-                </div>
-              </div>
-            </article>`;
-          })
-          .join("");
-      }
-
-      setTextOrHide(roomsSectionEl.querySelector("p.muted"), rs.disclaimer);
-    }
 
     // ------------------------------------------------------------------------
     // 4. FACILITIES PREVIEW CARDS

@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Admin Dashboard | The Elite Stay PG &amp; Hostel</title>
+  <script>
+    (function () {
+      var saved = localStorage.getItem("elite_admin_theme");
+      if (saved === "light-blue" || saved === "dark-gold") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <link rel="stylesheet" href="/admin/css/admin.css">
 </head>
@@ -410,6 +418,20 @@
                 <i class="fa-solid fa-check"></i> Update Password
               </button>
             </form>
+
+            <div class="panel-box">
+              <h3><i class="fa-solid fa-palette"></i> Dashboard Theme</h3>
+              <p class="muted-text" style="margin-bottom:14px">
+                Apni pasand ka admin dashboard look chunein. Ye desktop aur mobile dono par automatic apply hoga.
+              </p>
+              <div class="field-group">
+                <label for="themeSelect">Select Theme</label>
+                <select id="themeSelect">
+                  <option value="dark-gold">Dark Navy &amp; Gold (Default)</option>
+                  <option value="light-blue">Elite Blue &amp; White (Website Theme)</option>
+                </select>
+              </div>
+            </div>
 
             <div class="panel-box">
               <h3><i class="fa-solid fa-server"></i> System &amp; Storage Health</h3>

@@ -44,8 +44,19 @@ module.exports = async function handler(req, res) {
       });
       if (result.status === 200 && result.data?.token) {
         setSessionCookie(req, res, result.data.token);
-        return sendJson(res, 200, { ok: true, authenticated: true });
+        return sendJson(res, 200, { ok: true, authenticated: true, theme: result.data.theme || "dark-gold" });
       }
+      return sendJson(res, result.status, result.data);
+    }
+
+    // 3B. Save Dashboard Theme (dark-gold | light-blue)
+    if (req.method === "POST" && action === "theme") {
+      const body = await readJsonBody(req);
+      const result = await callEdgeFunction("theme", {
+        method: "POST",
+        req,
+        jsonBody: body,
+      });
       return sendJson(res, result.status, result.data);
     }
 

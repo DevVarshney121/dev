@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS public.cms_admin_auth (
   password_hash text NOT NULL,
   dob_hash text NOT NULL,
   session_version integer NOT NULL DEFAULT 1,
+  admin_theme text NOT NULL DEFAULT 'dark-gold',
   failed_login_attempts integer NOT NULL DEFAULT 0,
   login_locked_until timestamptz,
   failed_reset_attempts integer NOT NULL DEFAULT 0,

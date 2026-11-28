@@ -108,9 +108,33 @@
     $("#forgotError").hidden = true;
   });
 
+  function applyAdminTheme(theme) {
+    const clean = theme === "light-blue" ? "light-blue" : "dark-gold";
+    document.documentElement.setAttribute("data-theme", clean);
+    localStorage.setItem("elite_admin_theme", clean);
+    const selectEl = $("#themeSelect");
+    if (selectEl) selectEl.value = clean;
+  }
+
+  $("#themeSelect")?.addEventListener("change", async (e) => {
+    const nextTheme = e.target.value === "light-blue" ? "light-blue" : "dark-gold";
+    applyAdminTheme(nextTheme);
+    try {
+      await apiJson("/api/auth?action=theme", {
+        method: "POST",
+        body: JSON.stringify({ theme: nextTheme }),
+      });
+      showToast("Theme updated!");
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  });
+
   async function initApp() {
+    applyAdminTheme(localStorage.getItem("elite_admin_theme") || "dark-gold");
     try {
       const session = await apiJson("/api/auth?action=session", { method: "GET" });
+      if (session.theme) applyAdminTheme(session.theme);
       if (session.authenticated) {
         await openDashboard();
       } else {
@@ -144,10 +168,11 @@
 
     try {
       const password = $("#loginPassword").value;
-      await apiJson("/api/auth?action=login", {
+      const loginRes = await apiJson("/api/auth?action=login", {
         method: "POST",
         body: JSON.stringify({ password }),
       });
+      if (loginRes.theme) applyAdminTheme(loginRes.theme);
       $("#loginPassword").value = "";
       await openDashboard();
     } catch (err) {
@@ -725,7 +750,36 @@
                   ${textField("Feature Tags (comma separated)", `roomsSection.cards.${i}.featuresText`, true)}
                   ${textField("Primary Button Text", `roomsSection.cards.${i}.submitText`)}
                   ${textField("Details Button Text", `roomsSection.cards.${i}.detailsText`)}
-                  ${imageUploadField("Room Card Image", `roomsSection.cards.${i}.image`, "rooms")}
+                  ${imageUploadField("Room Card Cover Image (Home, About, Rooms, Details)", `roomsSection.cards.${i}.image`, "rooms")}
+                  <div class="field-group full">
+                    <div class="sub-heading-row" style="margin-top:6px">
+                      <h4>Detail Page Gallery Photos (${(room.extraImages || []).length})</h4>
+                      <button type="button" class="btn-outline-gold" data-add-extra-img="${i}">+ Add Detail Photo</button>
+                    </div>
+                    <div class="items-list">
+                      ${(room.extraImages || [])
+                        .map(
+                          (exSrc, exIdx) => `<div class="image-upload-row">
+                            ${previewSrc(exSrc)
+                              ? `<img class="img-preview" src="${esc(previewSrc(exSrc))}" alt="Detail photo ${exIdx + 1}">`
+                              : `<div class="img-empty-box">No image</div>`}
+                            <div class="img-controls">
+                              <input type="text" data-bind="roomsSection.cards.${i}.extraImages.${exIdx}" value="${esc(exSrc)}" placeholder="Detail image URL">
+                              <div class="img-btn-row">
+                                <label class="btn-sm" style="cursor:pointer">
+                                  <i class="fa-solid fa-cloud-arrow-up"></i> Upload / Change
+                                  <input type="file" accept="image/*" hidden data-upload-path="roomsSection.cards.${i}.extraImages.${exIdx}" data-upload-sec="rooms">
+                                </label>
+                                <button type="button" class="btn-danger-sm" data-remove-extra-img="${i}" data-extra-idx="${exIdx}">
+                                  <i class="fa-solid fa-trash"></i> Delete Photo
+                                </button>
+                              </div>
+                            </div>
+                          </div>`,
+                        )
+                        .join("")}
+                    </div>
+                  </div>
                 </div>
               </div>`,
             )
@@ -1011,6 +1065,7 @@
       filterKey: "4",
       title: "New Room Option",
       image: "images/3 Seater Room.jpeg",
+      extraImages: [],
       price: "₹10,000",
       priceUnit: "/ month",
       badge: "Available",
@@ -1115,6 +1170,36 @@
       setAt(path, "");
       renderHomeEditor();
       showToast("Image removed. 'Save Section' click karke confirm karein.");
+      return;
+    }
+
+    // Add / Remove Extra Room Detail Gallery Photo
+    const addExtraBtn = e.target.closest("[data-add-extra-img]");
+    if (addExtraBtn) {
+      const rIdx = Number(addExtraBtn.dataset.addExtraImg);
+      const card = homeData.roomsSection?.cards?.[rIdx];
+      if (card) {
+        if (!Array.isArray(card.extraImages)) card.extraImages = [];
+        card.extraImages.push("images/3 Seater Room.jpeg");
+        renderHomeEditor();
+        showToast("Detail photo slot added! Upload image aur 'Save Section' click karein.");
+      }
+      return;
+    }
+
+    const remExtraBtn = e.target.closest("[data-remove-extra-img]");
+    if (remExtraBtn) {
+      const rIdx = Number(remExtraBtn.dataset.removeExtraImg);
+      const exIdx = Number(remExtraBtn.dataset.extraIdx);
+      const card = homeData.roomsSection?.cards?.[rIdx];
+      if (card && Array.isArray(card.extraImages) && card.extraImages[exIdx] !== undefined) {
+        if (!confirm("Is detail photo ko delete karna chahte hain?")) return;
+        const oldUrl = card.extraImages[exIdx];
+        await deleteSupabaseImageIfCloud(oldUrl);
+        card.extraImages.splice(exIdx, 1);
+        renderHomeEditor();
+        showToast("Detail photo removed! 'Save Section' click karke confirm karein.");
+      }
       return;
     }
 

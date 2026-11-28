@@ -825,3 +825,175 @@ textarea { min-height: 82px; resize: vertical; }
     font-weight: 700;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * 7. SECOND THEME: ELITE BLUE & WHITE (Website / Management Portal Look)
+ * --------------------------------------------------------------------------- */
+html[data-theme="light-blue"] {
+  --bg-main: #f1f5f9;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #f8fafc;
+  --border: #e2e8f0;
+  --border-gold: rgba(29, 99, 235, 0.35);
+  --text: #0f172a;
+  --text-muted: #64748b;
+  --gold: #1d63eb;
+  --gold-hover: #1e40af;
+  --gold-soft: rgba(29, 99, 235, 0.1);
+}
+
+html[data-theme="light-blue"] body {
+  background: linear-gradient(180deg, #eff6ff 0%, #f1f5f9 100%);
+  color: var(--text);
+}
+
+html[data-theme="light-blue"] .auth-card {
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.1);
+}
+html[data-theme="light-blue"] .auth-brand img {
+  background: #eff6ff;
+}
+
+html[data-theme="light-blue"] .field-group label,
+html[data-theme="light-blue"] .sub-heading-row h4 {
+  color: #334155;
+}
+html[data-theme="light-blue"] .form-alert.error {
+  color: #b91c1c;
+}
+html[data-theme="light-blue"] .form-alert.success {
+  color: #15803d;
+}
+
+html[data-theme="light-blue"] .btn-gold,
+html[data-theme="light-blue"] .nav-item.active,
+html[data-theme="light-blue"] .pill-btn.active,
+html[data-theme="light-blue"] .mb-item.active {
+  color: #ffffff;
+}
+
+html[data-theme="light-blue"] .sidebar {
+  box-shadow: 4px 0 20px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="light-blue"] .sidebar-brand img {
+  background: #eff6ff;
+}
+html[data-theme="light-blue"] .nav-item {
+  color: #334155;
+}
+html[data-theme="light-blue"] .nav-item:hover {
+  background: #eff6ff;
+  color: #1d63eb;
+}
+html[data-theme="light-blue"] .nav-item.active:hover {
+  background: #1e40af;
+  color: #ffffff;
+}
+html[data-theme="light-blue"] .soon-tag {
+  background: #e2e8f0;
+  color: #475569;
+}
+html[data-theme="light-blue"] .nav-item.active .soon-tag {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+/* Royal Blue Topbar matching Screenshot #4 */
+html[data-theme="light-blue"] .topbar {
+  background: linear-gradient(90deg, #0d3a82 0%, #1d63eb 100%);
+  border-bottom-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+html[data-theme="light-blue"] .search-box input {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+html[data-theme="light-blue"] .search-box input::placeholder {
+  color: rgba(255, 255, 255, 0.78);
+}
+html[data-theme="light-blue"] .search-box i {
+  color: rgba(255, 255, 255, 0.85);
+}
+html[data-theme="light-blue"] .topbar .btn-outline-gold {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+html[data-theme="light-blue"] .topbar .btn-outline-gold:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+html[data-theme="light-blue"] .topbar .admin-pill {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+html[data-theme="light-blue"] .topbar .admin-avatar {
+  background: #ffffff;
+  color: #1d63eb;
+}
+html[data-theme="light-blue"] .topbar .admin-meta small {
+  color: rgba(255, 255, 255, 0.82);
+}
+html[data-theme="light-blue"] .topbar .icon-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+html[data-theme="light-blue"] .panel-box,
+html[data-theme="light-blue"] .editor-section {
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+html[data-theme="light-blue"] .editor-sec-head {
+  background: #f8fafc;
+}
+html[data-theme="light-blue"] .item-card {
+  background: #f8fafc;
+}
+html[data-theme="light-blue"] .page-shortcut {
+  background: #f8fafc;
+}
+html[data-theme="light-blue"] .page-shortcut.active-card {
+  background: #eff6ff;
+}
+html[data-theme="light-blue"] .pill-btn {
+  background: #ffffff;
+  color: #334155;
+}
+html[data-theme="light-blue"] .btn-sm {
+  background: #ffffff;
+  color: #1e293b;
+}
+html[data-theme="light-blue"] .btn-danger-sm {
+  color: #b91c1c;
+}
+html[data-theme="light-blue"] .btn-danger-sm:hover {
+  color: #ffffff;
+  background: #dc2626;
+}
+html[data-theme="light-blue"] .btn-outline-light {
+  background: #ffffff;
+  color: #0f172a;
+}
+html[data-theme="light-blue"] .img-preview {
+  background: #e2e8f0;
+  border-color: #cbd5e1;
+}
+html[data-theme="light-blue"] .img-empty-box {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+html[data-theme="light-blue"] .badge-ok { color: #15803d; }
+html[data-theme="light-blue"] .badge-err { color: #dc2626; }
+html[data-theme="light-blue"] .toast {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+}
+html[data-theme="light-blue"] .mobile-bottom-nav {
+  background: #ffffff;
+  box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
+}
+

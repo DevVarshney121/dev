@@ -263,7 +263,27 @@ Deno.serve(async (req: Request) => {
       const authRow = await getAuthRow();
       const token = req.headers.get("x-admin-session");
       const authenticated = await verifySessionToken(token, authRow.session_version);
-      return jsonResponse({ ok: true, authenticated });
+      return jsonResponse({
+        ok: true,
+        authenticated,
+        theme: authRow.admin_theme || "dark-gold",
+      });
+    }
+
+    // 2B. UPDATE ADMIN THEME (dark-gold | light-blue)
+    if (req.method === "POST" && route === "theme") {
+      const check = await requireAdmin(req);
+      if (!check.ok) return check.res;
+
+      const body = await req.json().catch(() => ({}));
+      const theme = body?.theme === "light-blue" ? "light-blue" : "dark-gold";
+      const { error } = await supabaseAdmin
+        .from("cms_admin_auth")
+        .update({ admin_theme: theme, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+
+      if (error) return jsonResponse({ ok: false, error: error.message }, 500);
+      return jsonResponse({ ok: true, theme });
     }
 
     // 3. ADMIN LOGIN
@@ -320,7 +340,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", 1);
 
       const token = await createSessionToken(authRow.session_version);
-      return jsonResponse({ ok: true, token });
+      return jsonResponse({ ok: true, token, theme: authRow.admin_theme || "dark-gold" });
     }
 
     // 4. FORGOT PASSWORD (Verify Date of Birth -> Set New Password)
