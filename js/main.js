@@ -1,4 +1,28 @@
 
+/* Frontend Source & Inspect Protection (Right-click, Ctrl+U, F12, DevTools & Save keys blocked) */
+(function initSourceProtection() {
+  if (typeof window === "undefined" || location.pathname.startsWith("/admin")) return;
+  document.addEventListener("contextmenu", e => e.preventDefault(), true);
+  document.addEventListener("dragstart", e => {
+    if (e.target && e.target.tagName === "IMG") e.preventDefault();
+  }, true);
+  document.addEventListener("keydown", e => {
+    const key = String(e.key || "").toLowerCase();
+    const ctrlOrCmd = e.ctrlKey || e.metaKey;
+    const isDevTools =
+      e.key === "F12" ||
+      e.keyCode === 123 ||
+      (ctrlOrCmd && (key === "u" || key === "s")) ||
+      (e.ctrlKey && e.shiftKey && ["i", "j", "c", "k", "e"].includes(key)) ||
+      (e.metaKey && e.altKey && ["i", "j", "c", "u"].includes(key));
+    if (isDevTools) {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    }
+  }, true);
+})();
+
 /* The Elite Stay PG & Hostel frontend interactions. Replace CONFIG values with verified contact details. */
 const CONFIG = {
   whatsappNumber: "919319800234", // Add country code + number only, e.g. 91XXXXXXXXXX
@@ -238,7 +262,9 @@ if (propertyRoot) {
         washroom: cmsDetail?.washroom || "Attached Washroom",
         preference: cmsDetail?.preference || baseRoom.preference,
         description: cmsDetail?.description || baseRoom.description,
-        videoUrl: cmsDetail?.videoUrl !== undefined ? cmsDetail.videoUrl : (ROOM_VIDEOS[baseRoom.name] || "")
+        videoUrl: cmsRoom && cmsRoom.videoUrl !== undefined
+          ? cmsRoom.videoUrl
+          : (cmsDetail?.videoUrl !== undefined ? cmsDetail.videoUrl : (ROOM_VIDEOS[baseRoom.name] || ""))
       };
 
       // Gallery images: updated cover image sabse pehle + extra detail photos bhi intact rahein
@@ -875,6 +901,60 @@ document.querySelectorAll("[data-floating-instagram]").forEach(link=>{
   else setupNearby();
 })();
 
+
+// Shared Room Tour Video Modal for Home, About & Rooms room cards
+(function initRoomVideoPlayerModal() {
+  let modal = null;
+  function closeVideoModal() {
+    if (!modal) return;
+    const vid = modal.querySelector("video");
+    if (vid) {
+      vid.pause();
+      vid.removeAttribute("src");
+      vid.load();
+    }
+    modal.classList.remove("show");
+    modal.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("modal-open");
+  }
+  function openVideoModal(src, title) {
+    if (!src) return;
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.className = "modal-backdrop";
+      modal.id = "roomVideoModal";
+      modal.setAttribute("aria-hidden", "true");
+      modal.innerHTML = `<div class="room-video-modal-box" role="dialog" aria-modal="true" aria-labelledby="roomVideoModalTitle">
+        <div class="room-video-modal-head">
+          <strong id="roomVideoModalTitle">Room Tour Video</strong>
+          <button type="button" class="room-video-modal-close" data-room-video-close aria-label="Close video">×</button>
+        </div>
+        <video controls playsinline autoplay></video>
+      </div>`;
+      document.body.appendChild(modal);
+      modal.querySelector("[data-room-video-close]")?.addEventListener("click", closeVideoModal);
+      modal.addEventListener("click", e => { if (e.target === modal) closeVideoModal(); });
+      document.addEventListener("keydown", e => { if (e.key === "Escape") closeVideoModal(); });
+    }
+    const titleEl = modal.querySelector("#roomVideoModalTitle");
+    const vidEl = modal.querySelector("video");
+    if (titleEl) titleEl.textContent = (title ? title + " — " : "") + "Room Tour Video";
+    if (vidEl) {
+      vidEl.src = src;
+      vidEl.play().catch(() => {});
+    }
+    modal.classList.add("show");
+    modal.setAttribute("aria-hidden", "false");
+    document.body.classList.add("modal-open");
+  }
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("[data-room-video]");
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openVideoModal(btn.dataset.roomVideo, btn.dataset.roomVideoTitle);
+  });
+})();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {

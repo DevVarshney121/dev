@@ -596,7 +596,11 @@
       lastServerJson[pageKey] = freshStr;
       pagesState[pageKey] = res.content;
       renderPageEditor(pageKey);
-      if ((pageKey === "rooms" || pageKey === "home") && pagesState.rooms) {
+      if (pageKey === "home") {
+        if (pagesState.about) renderPageEditor("about");
+        if (pagesState.rooms) renderPageEditor("rooms");
+        if (pagesState.rooms) renderPageEditor("property");
+      } else if (pageKey === "rooms") {
         renderPageEditor("property");
       }
     } catch (err) {
@@ -775,6 +779,57 @@
     if (touchedRooms && pageKey !== "rooms") syncDerivedTextFields("rooms", true);
   }
 
+  function syncRoomVideoState(fromPage) {
+    const cards = pagesState.home?.roomsSection?.cards;
+    const details = pagesState.rooms?.roomDetailsSection?.rooms;
+    if (!Array.isArray(cards) || !Array.isArray(details)) return false;
+    let changed = false;
+    const findMatchedDetail = (card) => {
+      const cSlug = card.slug || slugify(card.title);
+      let d = details.find((item) => (item.slug || slugify(item.name)) === cSlug);
+      if (!d && card.id && /^room-[1-4]$/.test(card.id)) {
+        const num = card.id.split("-")[1];
+        d = details.find((item) => item.slug === `${num}-seater-room`);
+      }
+      if (!d && card.filterKey && ["1", "2", "3", "4"].includes(String(card.filterKey))) {
+        const sameFilterCards = cards.filter((c) => String(c.filterKey) === String(card.filterKey));
+        if (sameFilterCards.length === 1) {
+          d = details.find((item) => item.slug === `${card.filterKey}-seater-room`);
+        }
+      }
+      return d || null;
+    };
+
+    if (fromPage === "home") {
+      cards.forEach((card) => {
+        if (card.videoUrl === undefined) return;
+        const d = findMatchedDetail(card);
+        if (d && (d.videoUrl || "") !== (card.videoUrl || "")) {
+          d.videoUrl = card.videoUrl || "";
+          changed = true;
+        }
+      });
+    } else if (fromPage === "rooms") {
+      cards.forEach((card) => {
+        const d = findMatchedDetail(card);
+        if (d && d.videoUrl !== undefined && (card.videoUrl || "") !== (d.videoUrl || "")) {
+          card.videoUrl = d.videoUrl || "";
+          changed = true;
+        }
+      });
+    }
+    return changed;
+  }
+
+  function refreshAllRoomLinkedTabs() {
+    if (pagesState.home) renderPageEditor("home");
+    if (pagesState.about) renderPageEditor("about");
+    if (pagesState.rooms) {
+      renderPageEditor("rooms");
+      renderPageEditor("property");
+    }
+  }
+
   async function savePageSection(pageKey, sectionKey, btnEl, opts = {}) {
     if (!pagesState[pageKey]) return;
     const flushFrom = opts.flushFromPage || pageKey;
@@ -795,19 +850,39 @@
       lastServerJson[pageKey] = JSON.stringify(res.content || {});
       pagesState[pageKey] = res.content;
       writeSiteCmsCache(pageKey, res.content, res.updatedAt);
+
       if (pageKey === "home") {
         updateOverviewStats(res.updatedAt);
         if (sectionKey === "roomsSection") {
-          renderPageEditor("home");
-          if (pagesState.about) renderPageEditor("about");
-          if (pagesState.rooms) {
-            renderPageEditor("rooms");
-            renderPageEditor("property");
+          if (syncRoomVideoState("home") && pagesState.rooms?.roomDetailsSection) {
+            const syncRes = await apiJson(`/api/page?key=rooms`, {
+              method: "POST",
+              body: JSON.stringify({
+                sectionKey: "roomDetailsSection",
+                sectionData: pagesState.rooms.roomDetailsSection,
+              }),
+            });
+            lastServerJson.rooms = JSON.stringify(syncRes.content || {});
+            pagesState.rooms = syncRes.content;
+            writeSiteCmsCache("rooms", syncRes.content, syncRes.updatedAt);
           }
+          refreshAllRoomLinkedTabs();
         }
       } else if (pageKey === "rooms") {
-        renderPageEditor("rooms");
-        renderPageEditor("property");
+        if (sectionKey === "roomDetailsSection" && syncRoomVideoState("rooms") && pagesState.home?.roomsSection) {
+          const homeSync = await apiJson(`/api/page?key=home`, {
+            method: "POST",
+            body: JSON.stringify({
+              sectionKey: "roomsSection",
+              sectionData: pagesState.home.roomsSection,
+            }),
+          });
+          lastServerJson.home = JSON.stringify(homeSync.content || {});
+          pagesState.home = homeSync.content;
+          writeSiteCmsCache("home", homeSync.content, homeSync.updatedAt);
+          updateOverviewStats(homeSync.updatedAt);
+        }
+        refreshAllRoomLinkedTabs();
       } else if (flushFrom !== pageKey && pagesState[flushFrom]) {
         renderPageEditor(flushFrom);
       }
@@ -826,6 +901,7 @@
     if (pageKey === "property") {
       if (!pagesState.rooms) return;
       flushDomInputsIntoState("property");
+      syncRoomVideoState("home");
       const orig = btnEl ? btnEl.innerHTML : "";
       if (btnEl) {
         btnEl.disabled = true;
@@ -855,11 +931,8 @@
           pagesState.home = homeRes.content;
           writeSiteCmsCache("home", homeRes.content, homeRes.updatedAt);
           updateOverviewStats(homeRes.updatedAt);
-          renderPageEditor("home");
-          if (pagesState.about) renderPageEditor("about");
         }
-        renderPageEditor("rooms");
-        renderPageEditor("property");
+        refreshAllRoomLinkedTabs();
         showToast("All Property Page sections saved & live!");
       } catch (err) {
         showToast(err.message, "error");
@@ -874,6 +947,8 @@
 
     if (!pagesState[pageKey]) return;
     flushDomInputsIntoState(pageKey);
+    if (pageKey === "home" || pageKey === "about") syncRoomVideoState("home");
+    else if (pageKey === "rooms") syncRoomVideoState("home");
     const orig = btnEl ? btnEl.innerHTML : "";
     if (btnEl) {
       btnEl.disabled = true;
@@ -887,7 +962,7 @@
       lastServerJson[pageKey] = JSON.stringify(res.content || {});
       pagesState[pageKey] = res.content;
       writeSiteCmsCache(pageKey, res.content, res.updatedAt);
-      if (pageKey === "rooms" && pagesState.home?.roomsSection) {
+      if ((pageKey === "rooms" || pageKey === "about") && pagesState.home?.roomsSection) {
         const homeRes = await apiJson(`/api/page?key=home`, {
           method: "POST",
           body: JSON.stringify({
@@ -899,10 +974,22 @@
         pagesState.home = homeRes.content;
         writeSiteCmsCache("home", homeRes.content, homeRes.updatedAt);
         updateOverviewStats(homeRes.updatedAt);
-        renderPageEditor("home");
-        if (pagesState.about) renderPageEditor("about");
+        refreshAllRoomLinkedTabs();
       } else if (pageKey === "home") {
+        if (pagesState.rooms?.roomDetailsSection) {
+          const rSync = await apiJson(`/api/page?key=rooms`, {
+            method: "POST",
+            body: JSON.stringify({
+              sectionKey: "roomDetailsSection",
+              sectionData: pagesState.rooms.roomDetailsSection,
+            }),
+          });
+          lastServerJson.rooms = JSON.stringify(rSync.content || {});
+          pagesState.rooms = rSync.content;
+          writeSiteCmsCache("rooms", rSync.content, rSync.updatedAt);
+        }
         updateOverviewStats(res.updatedAt);
+        refreshAllRoomLinkedTabs();
       }
       showToast(`All ${pageConfigs[pageKey].label} sections saved & live!`);
     } catch (err) {
@@ -969,16 +1056,17 @@
 
   function videoUploadField(pageKey, label, path, sectionKey, full = true) {
     const currentUrl = getAt(pageKey, path) || "";
+    const resolved = previewSrc(currentUrl);
     return `<div class="field-group ${full ? "full" : ""}">
       <label>${esc(label)}</label>
       <div class="image-upload-row">
-        <div class="img-empty-box"><i class="fa-solid fa-video"></i></div>
+        ${resolved ? `<video class="img-preview" muted playsinline preload="metadata" src="${esc(resolved)}"></video>` : `<div class="img-empty-box"><i class="fa-solid fa-video"></i></div>`}
         <div class="img-controls">
-          <input type="text" data-bind="${esc(path)}" value="${esc(currentUrl)}" placeholder="MP4 URL or upload video (< 4 MB)">
+          <input type="text" data-bind="${esc(path)}" value="${esc(currentUrl)}" placeholder="Video URL or upload MP4/WebM (< 4.2 MB)">
           <div class="img-btn-row">
             <label class="btn-sm" style="cursor:pointer">
-              <i class="fa-solid fa-cloud-arrow-up"></i> Upload MP4 Video
-              <input type="file" accept="video/mp4,video/*" hidden data-upload-path="${esc(path)}" data-upload-sec="${esc(sectionKey)}">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Upload Video
+              <input type="file" accept="video/*" hidden data-upload-path="${esc(path)}" data-upload-sec="${esc(sectionKey)}">
             </label>
             <button type="button" class="btn-danger-sm" data-clear-img="${esc(path)}">
               <i class="fa-solid fa-trash"></i> Remove Video
@@ -1040,8 +1128,9 @@
     const data = pageKey === "property" ? pagesState.rooms : pagesState[pageKey];
     if (!cfg || !container || !data) return;
 
-    if (pageKey === "property") {
-      syncDerivedTextFields("rooms", false);
+    if (pageKey === "property" || pageKey === "about" || pageKey === "rooms") {
+      if (pageKey === "property") syncDerivedTextFields("rooms", false);
+      else syncDerivedTextFields(pageKey, false);
       if (pagesState.home) syncDerivedTextFields("home", false);
     } else {
       syncDerivedTextFields(pageKey, false);
@@ -1059,6 +1148,7 @@
       title: "New Room Option",
       image: "images/3 Seater Room.jpeg",
       extraImages: [],
+      videoUrl: "",
       price: "₹10,000",
       priceUnit: "/ month",
       badge: "Available",
@@ -1370,6 +1460,7 @@
               </div>`).join("")}
             </div>
           </div>
+          ${videoUploadField(p, "Room Tour Video (MP4 — Home, About, Rooms, Property)", `roomsSection.cards.${i}.videoUrl`, "videos")}
         </div>
       </div>`).join("")}
     </div>`;
@@ -1414,8 +1505,8 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 3, "roomsSection", "Room Cards (Synced Across All Pages)",
-        "Yahan kiye changes Home, About, Rooms aur View Details sabhi pages par update hote hain",
+        p, 3, "roomsSection", "Room Cards & Videos (Synced Across All Pages)",
+        "Yahan photo, gallery photos ya video change karne par Home, About, Rooms aur Property sabhi pages par update hota hai",
         buildSharedRoomCardsBody(data),
       ),
       sectionWrapper(
@@ -1664,7 +1755,7 @@
       ),
       sectionWrapper(
         p, 3, "roomsHeaderSection", "Rooms Section Header",
-        "Note: Room cards khud Home -> 3. Room Cards se sabhi pages par automatic sync hote hain",
+        "About page par Room Cards ke upar ki heading aur bottom price note",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "roomsHeaderSection.eyebrow")}
           ${textField(p, "Section Title", "roomsHeaderSection.title")}
@@ -1674,7 +1765,13 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 4, "approachSection", "Our Approach (What Matters)",
+        p, 4, "roomsSection", "Room Cards & Videos (Synced Across All Pages)",
+        "Yahan photo, gallery photos ya video change karne par Home, About, Rooms aur Property sabhi pages par update hota hai",
+        buildSharedRoomCardsBody(pagesState.home || { roomsSection: { cards: [] } }),
+        "home",
+      ),
+      sectionWrapper(
+        p, 5, "approachSection", "Our Approach (What Matters)",
         "Comfort, Convenience, Clear Communication cards",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "approachSection.eyebrow")}
@@ -1696,7 +1793,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 5, "routineSection", "Made For Your Routine",
+        p, 6, "routineSection", "Made For Your Routine",
         "For Students, For Working Professionals, Room Preferences cards",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "routineSection.eyebrow")}
@@ -1721,7 +1818,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 6, "experienceSection", "Think Beyond The Room",
+        p, 7, "experienceSection", "Think Beyond The Room",
         "Left photo aur right side daily living checklist items",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "experienceSection.eyebrow")}
@@ -1748,7 +1845,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 7, "processSection", "Simple Steps Before Move In",
+        p, 8, "processSection", "Simple Steps Before Move In",
         "01 Choose a Room, 02 Ask Questions, 03 Visit, 04 Confirm Terms",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "processSection.eyebrow")}
@@ -1771,7 +1868,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 8, "neighbourhoodSection", "Around The Neighbourhood",
+        p, 9, "neighbourhoodSection", "Around The Neighbourhood",
         "Beta 1 location highlights aur right side map badge card",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "neighbourhoodSection.eyebrow")}
@@ -1801,7 +1898,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 9, "faqSection", "Before You Book FAQs",
+        p, 10, "faqSection", "Before You Book FAQs",
         "About page ke Frequently Asked Questions add/edit/delete karein",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "faqSection.eyebrow")}
@@ -1823,7 +1920,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 10, "galleryStripSection", "Life & Spaces Photo Strip",
+        p, 11, "galleryStripSection", "Life & Spaces Photo Strip",
         "A Look at the Living Experience — 5 photos strip",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "galleryStripSection.eyebrow")}
@@ -1847,7 +1944,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 11, "locationSection", "Our Location Map",
+        p, 12, "locationSection", "Our Location Map",
         "Address text aur embedded Google Map",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "locationSection.eyebrow")}
@@ -1859,7 +1956,7 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 12, "ctaSection", "Bottom Call-to-Action Banner",
+        p, 13, "ctaSection", "Bottom Call-to-Action Banner",
         "Footer se pehle wala blue banner",
         `<div class="form-2col">
           ${textField(p, "Eyebrow", "ctaSection.eyebrow")}
@@ -1930,8 +2027,8 @@
         </div>`,
       ),
       sectionWrapper(
-        p, 3, "roomsSection", "Room Cards (Synced Across All Pages)",
-        "Yahan kiye changes Home, About, Rooms aur View Details sabhi pages par update hote hain",
+        p, 3, "roomsSection", "Room Cards & Videos (Synced Across All Pages)",
+        "Yahan photo, gallery photos ya video change karne par Home, About, Rooms aur Property sabhi pages par update hota hai",
         buildSharedRoomCardsBody(sharedHome),
         "home",
       ),
@@ -2505,8 +2602,8 @@
         "rooms",
       ),
       sectionWrapper(
-        "property", 2, "roomsSection", "Gallery Cover & Extra Detail Photos (Synced)",
-        "Har room ki main photo aur extra gallery photos jo property.html par left side dikhti hain",
+        "property", 2, "roomsSection", "Room Cards & Videos (Synced Across All Pages)",
+        "Yahan photo, gallery photos ya video change karne par Home, About, Rooms aur Property sabhi pages par update hota hai",
         buildSharedRoomCardsBody(sharedHome),
         "home",
       ),

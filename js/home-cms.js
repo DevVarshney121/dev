@@ -95,9 +95,16 @@
             .map((f) => `<span>${esc(f)}</span>`)
             .join("");
           const hasImg = Boolean(String(card.image || "").trim());
-          const imgHtml = hasImg
-            ? `<div class="card-image"><img src="${esc(safeUrl(card.image))}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1"></div>`
+          const videoSrc = String(card.videoUrl || "").trim();
+          const videoBadgeHtml = videoSrc
+            ? `<button type="button" class="room-video-badge" data-room-video="${esc(safeUrl(videoSrc))}" data-room-video-title="${esc(card.title)}"><i class="fa-solid fa-play" aria-hidden="true"></i> Tour Video</button>`
             : "";
+          const mediaInnerHtml = hasImg
+            ? `<img src="${esc(safeUrl(card.image))}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1">${videoBadgeHtml}`
+            : videoSrc
+              ? `<video class="card-video-thumb" muted playsinline preload="metadata" src="${esc(safeUrl(videoSrc))}"></video>${videoBadgeHtml}`
+              : "";
+          const imgHtml = hasImg || videoSrc ? `<div class="card-image">${mediaInnerHtml}</div>` : "";
           return `<article class="card" data-room-card="${esc(card.filterKey || "4")}">
             ${imgHtml}
             <div class="card-body">
