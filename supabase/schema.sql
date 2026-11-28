@@ -42,3 +42,28 @@ CREATE TABLE IF NOT EXISTS public.cms_media_assets (
 );
 
 -- 4. Supabase Storage Bucket: "website-media" (Public read, Admin-only upload/delete)
+
+-- 5. Visitor Form Submissions & Enquiries Table (Private - Sirf Server/Admin Access)
+CREATE TABLE IF NOT EXISTS public.cms_inquiries (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source text NOT NULL DEFAULT 'contact_form',
+  channel text NOT NULL DEFAULT 'web',
+  page_url text NOT NULL DEFAULT '',
+  name text NOT NULL,
+  phone text NOT NULL,
+  email text NOT NULL DEFAULT '',
+  room_type text NOT NULL DEFAULT '',
+  room_price text NOT NULL DEFAULT '',
+  move_date text NOT NULL DEFAULT '',
+  occupants text NOT NULL DEFAULT '',
+  room_preference text NOT NULL DEFAULT '',
+  washroom_preference text NOT NULL DEFAULT '',
+  message text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'closed')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_cms_inquiries_created_at ON public.cms_inquiries (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cms_inquiries_status ON public.cms_inquiries (status, created_at DESC);
+
+ALTER TABLE public.cms_inquiries ENABLE ROW LEVEL SECURITY;

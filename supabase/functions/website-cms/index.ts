@@ -22,6 +22,14 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 const MAX_CONTENT_JSON_BYTES = 512 * 1024; // 512 KB cap per page save
 const ALLOWED_PAGE_KEYS = new Set(["home", "about", "rooms", "facilities", "gallery", "contact"]);
+const ALLOWED_INQUIRY_STATUSES = new Set(["new", "contacted", "closed"]);
+
+function cleanInquiryText(value: unknown, maxLen: number): string {
+  return String(value ?? "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -784,6 +792,155 @@ Deno.serve(async (req: Request) => {
       await supabaseAdmin.from("cms_media_assets").delete().eq("storage_path", targetPath);
       auditLog("media_deleted", { storagePath: targetPath });
       return jsonResponse({ ok: true, deletedPath: targetPath });
+    }
+
+    // 11. SUBMIT WEBSITE ENQUIRY FORM (Public - validated & stored safely for Admin)
+    if (req.method === "POST" && route === "inquiry") {
+      const body = await req.json().catch(() => ({}));
+      const name = cleanInquiryText(body?.name, 120);
+      const phone = cleanInquiryText(body?.phone, 25);
+
+      if (!name) {
+        return jsonResponse({ ok: false, error: "Please enter your full name." }, 400);
+      }
+      if (!/^[0-9+()\s-]{6,25}$/.test(phone)) {
+        return jsonResponse({ ok: false, error: "Please enter a valid mobile number." }, 400);
+      }
+
+      const rawChannel = cleanInquiryText(body?.channel, 20).toLowerCase();
+      const channel = rawChannel === "whatsapp" ? "whatsapp" : "web";
+      const source = cleanInquiryText(body?.source, 60) || "Contact Form";
+      const pageUrl = cleanInquiryText(body?.pageUrl, 240);
+      const email = cleanInquiryText(body?.email, 160);
+      const roomType = cleanInquiryText(body?.roomType, 120);
+      const roomPrice = cleanInquiryText(body?.roomPrice, 80);
+      const moveDate = cleanInquiryText(body?.moveDate, 40);
+      const occupants = cleanInquiryText(body?.occupants, 20);
+      const roomPreference = cleanInquiryText(body?.roomPreference, 80);
+      const washroomPreference = cleanInquiryText(body?.washroomPreference, 80);
+      const message = cleanInquiryText(body?.message, 2000);
+
+      const { data: inserted, error: insertErr } = await supabaseAdmin
+        .from("cms_inquiries")
+        .insert({
+          source,
+          channel,
+          page_url: pageUrl,
+          name,
+          phone,
+          email,
+          room_type: roomType,
+          room_price: roomPrice,
+          move_date: moveDate,
+          occupants,
+          room_preference: roomPreference,
+          washroom_preference: washroomPreference,
+          message,
+          status: "new",
+        })
+        .select("id, created_at")
+        .single();
+
+      if (insertErr) {
+        console.error("[website-cms] inquiry insert error:", insertErr.message);
+        return jsonResponse({ ok: false, error: "Unable to save your enquiry right now." }, 500);
+      }
+
+      auditLog("inquiry_submitted", { source, channel });
+      return jsonResponse({ ok: true, id: inserted?.id, createdAt: inserted?.created_at });
+    }
+
+    // 12. LIST FORM ENQUIRIES (Admin-only)
+    if (req.method === "GET" && route === "inquiries") {
+      const check = await requireAdmin(req);
+      if (!check.ok) return check.res;
+
+      const statusFilter = String(url.searchParams.get("status") || "all").toLowerCase().trim();
+      let query = supabaseAdmin
+        .from("cms_inquiries")
+        .select("id, source, channel, page_url, name, phone, email, room_type, room_price, move_date, occupants, room_preference, washroom_preference, message, status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (statusFilter !== "all" && ALLOWED_INQUIRY_STATUSES.has(statusFilter)) {
+        query = query.eq("status", statusFilter);
+      }
+
+      const [listRes, countRes] = await Promise.all([
+        query,
+        supabaseAdmin
+          .from("cms_inquiries")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "new"),
+      ]);
+
+      if (listRes.error) {
+        console.error("[website-cms] list inquiries error:", listRes.error.message);
+        return jsonResponse({ ok: false, error: "Unable to load form enquiries." }, 500);
+      }
+
+      return jsonResponse({
+        ok: true,
+        items: listRes.data || [],
+        newCount: countRes.count || 0,
+      });
+    }
+
+    // 13. UPDATE ENQUIRY STATUS (Admin-only)
+    if (req.method === "PATCH" && route === "inquiries") {
+      const check = await requireAdmin(req);
+      if (!check.ok) return check.res;
+
+      const body = await req.json().catch(() => ({}));
+      const id = Number(body?.id);
+      const nextStatus = String(body?.status || "").toLowerCase().trim();
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return jsonResponse({ ok: false, error: "Invalid enquiry ID." }, 400);
+      }
+      if (!ALLOWED_INQUIRY_STATUSES.has(nextStatus)) {
+        return jsonResponse({ ok: false, error: "Invalid enquiry status." }, 400);
+      }
+
+      const { data: updated, error: updateErr } = await supabaseAdmin
+        .from("cms_inquiries")
+        .update({ status: nextStatus })
+        .eq("id", id)
+        .select("id, status")
+        .single();
+
+      if (updateErr || !updated) {
+        console.error("[website-cms] inquiry status error:", updateErr?.message);
+        return jsonResponse({ ok: false, error: "Unable to update enquiry status." }, 500);
+      }
+
+      auditLog("inquiry_status_updated", { id, status: nextStatus });
+      return jsonResponse({ ok: true, item: updated });
+    }
+
+    // 14. DELETE ENQUIRY (Admin-only)
+    if (req.method === "DELETE" && route === "inquiries") {
+      const check = await requireAdmin(req);
+      if (!check.ok) return check.res;
+
+      const body = await req.json().catch(() => ({}));
+      const id = Number(body?.id || url.searchParams.get("id"));
+      if (!Number.isInteger(id) || id <= 0) {
+        return jsonResponse({ ok: false, error: "Invalid enquiry ID." }, 400);
+      }
+
+      const { error: delErr } = await supabaseAdmin
+        .from("cms_inquiries")
+        .delete()
+        .eq("id", id);
+
+      if (delErr) {
+        console.error("[website-cms] inquiry delete error:", delErr.message);
+        return jsonResponse({ ok: false, error: "Unable to delete enquiry." }, 500);
+      }
+
+      auditLog("inquiry_deleted", { id });
+      return jsonResponse({ ok: true, deletedId: id });
     }
 
     return jsonResponse({ ok: false, error: "Unknown route." }, 404);

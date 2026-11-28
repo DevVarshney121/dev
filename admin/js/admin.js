@@ -209,6 +209,7 @@
         loadPageData("facilities", true),
         loadPageData("gallery", true),
         loadPageData("contact", true),
+        loadInquiries(true),
         checkSystemHealth(),
       ]);
       if (session?.theme) applyAdminTheme(session.theme);
@@ -256,6 +257,7 @@
       loadPageData("facilities", true),
       loadPageData("gallery", true),
       loadPageData("contact", true),
+      loadInquiries(true),
       checkSystemHealth(),
     ]);
   }
@@ -413,6 +415,9 @@
       $("#view-gallery").hidden = false;
     } else if (navKey === "contact") {
       $("#view-contact").hidden = false;
+    } else if (navKey === "inquiries") {
+      $("#view-inquiries").hidden = false;
+      loadInquiries(true);
     } else if (navKey === "settings") {
       $("#view-settings").hidden = false;
     } else {
@@ -439,6 +444,13 @@
 
   $("#sectionSearch")?.addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
+    if (activeNavView === "inquiries") {
+      inquiryQuery = query;
+      const inqInput = $("#inquirySearchInput");
+      if (inqInput && inqInput.value !== e.target.value) inqInput.value = e.target.value;
+      renderInquiries();
+      return;
+    }
     const targetPage =
       ["about", "rooms", "facilities", "gallery", "contact", "property"].includes(activeNavView) ? activeNavView : "home";
     if (query) {
@@ -2659,6 +2671,242 @@
       ),
     ];
   }
+
+  // ==========================================================================
+  // 7. FORM ENQUIRIES & USER SUBMISSIONS (/api/inquiries)
+  // ==========================================================================
+  let inquiriesState = [];
+  let inquiryFilter = "all";
+  let inquiryQuery = "";
+
+  function formatInquiryDate(iso) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return String(iso);
+    }
+  }
+
+  function normalizeWaDigits(phone) {
+    const digits = String(phone || "").replace(/\D+/g, "");
+    if (!digits) return "";
+    return digits.length === 10 ? `91${digits}` : digits;
+  }
+
+  function safeTelHref(phone) {
+    const cleaned = String(phone || "").replace(/[^0-9+]/g, "");
+    return cleaned ? `tel:${cleaned}` : "#";
+  }
+
+  function updateInquiryBadges(items) {
+    const total = items.length;
+    const newCount = items.filter((i) => i.status === "new").length;
+    const contactedCount = items.filter((i) => i.status === "contacted").length;
+    const closedCount = items.filter((i) => i.status === "closed").length;
+
+    const navBadge = $("#navInquiryBadge");
+    if (navBadge) {
+      navBadge.textContent = String(newCount);
+      navBadge.hidden = newCount === 0;
+    }
+    const ovBadge = $("#overviewInquiryCount");
+    if (ovBadge) ovBadge.textContent = `${newCount} New`;
+
+    if ($("#inqStatTotal")) $("#inqStatTotal").textContent = String(total);
+    if ($("#inqStatNew")) $("#inqStatNew").textContent = String(newCount);
+    if ($("#inqStatContacted")) $("#inqStatContacted").textContent = String(contactedCount);
+    if ($("#inqStatClosed")) $("#inqStatClosed").textContent = String(closedCount);
+  }
+
+  function renderInquiries() {
+    const listEl = $("#inquiriesList");
+    if (!listEl) return;
+
+    const filtered = inquiriesState.filter((item) => {
+      if (inquiryFilter !== "all" && item.status !== inquiryFilter) return false;
+      if (inquiryQuery) {
+        const hay = [
+          item.name,
+          item.phone,
+          item.email,
+          item.room_type,
+          item.source,
+          item.page_url,
+          item.message,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(inquiryQuery)) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = `<div class="empty-state">${
+        inquiriesState.length === 0
+          ? "Abhi tak koi form submission nahi aaya hai. Jaise hi koi visitor Contact Form ya Room Enquiry form fill karega, details yahan dikhengi."
+          : "Selected filter ya search se koi enquiry match nahi hui."
+      }</div>`;
+      return;
+    }
+
+    const statusLabels = { new: "New", contacted: "Contacted", closed: "Closed" };
+    listEl.innerHTML = filtered
+      .map((item) => {
+        const waDigits = normalizeWaDigits(item.phone);
+        const waUrl = waDigits
+          ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
+              `Hello ${item.name || ""}, thank you for your enquiry at The Elite Stay PG & Hostel regarding ${item.room_type || "accommodation"}.`,
+            )}`
+          : "";
+        const statusCls = `status-${esc(item.status || "new")}`;
+        const channelLabel = item.channel === "whatsapp" ? "WhatsApp Click" : "Web Form";
+        const metaRows = [
+          item.phone
+            ? `<div class="inq-meta-item"><span>Mobile Number</span><a href="${esc(safeTelHref(item.phone))}">${esc(item.phone)}</a></div>`
+            : "",
+          item.email
+            ? `<div class="inq-meta-item"><span>Email</span><a href="mailto:${esc(item.email)}">${esc(item.email)}</a></div>`
+            : "",
+          item.room_type
+            ? `<div class="inq-meta-item"><span>Interested Room</span><strong>${esc(item.room_type)}${item.room_price ? ` (${esc(item.room_price)})` : ""}</strong></div>`
+            : "",
+          item.move_date
+            ? `<div class="inq-meta-item"><span>Move-in Date</span><strong>${esc(item.move_date)}</strong></div>`
+            : "",
+          item.occupants
+            ? `<div class="inq-meta-item"><span>Occupants</span><strong>${esc(item.occupants)}</strong></div>`
+            : "",
+          item.room_preference || item.washroom_preference
+            ? `<div class="inq-meta-item"><span>Preferences</span><strong>${esc([item.room_preference, item.washroom_preference].filter(Boolean).join(" • "))}</strong></div>`
+            : "",
+          item.page_url
+            ? `<div class="inq-meta-item"><span>Submitted From Page</span><strong>${esc(item.page_url)}</strong></div>`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("");
+
+        return `<article class="inquiry-card ${item.status === "new" ? "is-new" : ""}" data-inq-id="${esc(item.id)}">
+          <div class="inq-head">
+            <div class="inq-title-wrap">
+              <strong>${esc(item.name || "Visitor")}</strong>
+              <span class="inq-time">${esc(formatInquiryDate(item.created_at))}</span>
+            </div>
+            <div class="inq-badges">
+              <span class="inq-badge source">${esc(item.source || "Form")}</span>
+              <span class="inq-badge ${item.channel === "whatsapp" ? "channel-whatsapp" : ""}">${esc(channelLabel)}</span>
+              <span class="inq-badge ${statusCls}">${esc(statusLabels[item.status] || "New")}</span>
+            </div>
+          </div>
+          <div class="inq-meta-grid">${metaRows}</div>
+          ${item.message ? `<div class="inq-message">${esc(item.message)}</div>` : ""}
+          <div class="inq-actions">
+            <div class="inq-action-btns">
+              ${item.phone ? `<a class="btn-sm" href="${esc(safeTelHref(item.phone))}"><i class="fa-solid fa-phone"></i> Call</a>` : ""}
+              ${waUrl ? `<a class="btn-sm" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer"><i class="fa-brands fa-whatsapp"></i> WhatsApp Reply</a>` : ""}
+              <select class="inq-status-select" data-inq-status="${esc(item.id)}" aria-label="Change enquiry status">
+                <option value="new" ${item.status === "new" ? "selected" : ""}>Status: New</option>
+                <option value="contacted" ${item.status === "contacted" ? "selected" : ""}>Status: Contacted</option>
+                <option value="closed" ${item.status === "closed" ? "selected" : ""}>Status: Closed</option>
+              </select>
+            </div>
+            <button type="button" class="btn-danger-sm" data-inq-delete="${esc(item.id)}">
+              <i class="fa-solid fa-trash"></i> Delete
+            </button>
+          </div>
+        </article>`;
+      })
+      .join("");
+  }
+
+  async function loadInquiries(silent = false) {
+    try {
+      const res = await apiJson("/api/inquiries", { method: "GET" });
+      inquiriesState = Array.isArray(res.items) ? res.items : [];
+      updateInquiryBadges(inquiriesState);
+      renderInquiries();
+    } catch (err) {
+      if (!silent) showToast(err.message || "Unable to load enquiries.", "error");
+    }
+  }
+
+  $("#refreshInquiriesBtn")?.addEventListener("click", async () => {
+    const btn = $("#refreshInquiriesBtn");
+    if (btn) btn.disabled = true;
+    await loadInquiries(false);
+    showToast("Enquiries refreshed!");
+    if (btn) btn.disabled = false;
+  });
+
+  $("#inquiryStatusPills")?.addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-inq-filter]");
+    if (!pill) return;
+    inquiryFilter = pill.dataset.inqFilter || "all";
+    $$("[data-inq-filter]").forEach((b) =>
+      b.classList.toggle("active", b.dataset.inqFilter === inquiryFilter),
+    );
+    renderInquiries();
+  });
+
+  $("#inquirySearchInput")?.addEventListener("input", (e) => {
+    inquiryQuery = e.target.value.trim().toLowerCase();
+    renderInquiries();
+  });
+
+  $("#inquiriesList")?.addEventListener("change", async (e) => {
+    const sel = e.target.closest("[data-inq-status]");
+    if (!sel) return;
+    const id = Number(sel.dataset.inqStatus);
+    const nextStatus = sel.value;
+    const target = inquiriesState.find((i) => Number(i.id) === id);
+    const prevStatus = target?.status || "new";
+    if (target) target.status = nextStatus;
+    updateInquiryBadges(inquiriesState);
+    renderInquiries();
+
+    try {
+      await apiJson("/api/inquiries", {
+        method: "PATCH",
+        body: JSON.stringify({ id, status: nextStatus }),
+      });
+      showToast("Enquiry status updated!");
+    } catch (err) {
+      if (target) target.status = prevStatus;
+      updateInquiryBadges(inquiriesState);
+      renderInquiries();
+      showToast(err.message || "Status update failed.", "error");
+    }
+  });
+
+  $("#inquiriesList")?.addEventListener("click", async (e) => {
+    const delBtn = e.target.closest("[data-inq-delete]");
+    if (!delBtn) return;
+    const id = Number(delBtn.dataset.inqDelete);
+    if (!window.confirm("Kya aap is form enquiry ko permanently delete karna chahte hain?")) return;
+
+    delBtn.disabled = true;
+    try {
+      await apiJson(`/api/inquiries?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        body: JSON.stringify({ id }),
+      });
+      inquiriesState = inquiriesState.filter((i) => Number(i.id) !== id);
+      updateInquiryBadges(inquiriesState);
+      renderInquiries();
+      showToast("Enquiry deleted.");
+    } catch (err) {
+      delBtn.disabled = false;
+      showToast(err.message || "Delete failed.", "error");
+    }
+  });
 
   // Wire all active page editors and boot the app
   wirePageEditor("home");

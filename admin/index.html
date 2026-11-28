@@ -155,6 +155,9 @@
         <button type="button" class="nav-item" data-nav="contact">
           <i class="fa-solid fa-envelope"></i><span>Contact</span>
         </button>
+        <button type="button" class="nav-item" data-nav="inquiries">
+          <i class="fa-solid fa-inbox"></i><span>Enquiries</span><em class="nav-badge" id="navInquiryBadge" hidden>0</em>
+        </button>
 
         <div class="nav-divider"></div>
 
@@ -319,6 +322,15 @@
                 </div>
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
+
+              <button type="button" class="page-shortcut active-card" data-jump="inquiries">
+                <div class="ps-icon"><i class="fa-solid fa-inbox"></i></div>
+                <div class="ps-text">
+                  <strong>Form Enquiries (<span id="overviewInquiryCount">0 New</span>)</strong>
+                  <small>Contact Form, Room Enquiry Popup &amp; WhatsApp form leads live dekhein</small>
+                </div>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
+              </button>
             </div>
           </div>
 
@@ -331,6 +343,9 @@
             <div class="quick-actions-row">
               <button type="button" class="btn-gold" data-jump="home">
                 <i class="fa-solid fa-pen"></i> Edit Home Sections
+              </button>
+              <button type="button" class="btn-outline-gold" data-jump="inquiries">
+                <i class="fa-solid fa-inbox"></i> View Form Enquiries
               </button>
               <a href="/index.html" target="_blank" rel="noopener" class="btn-outline-gold">
                 <i class="fa-solid fa-eye"></i> Preview Home Page
@@ -585,6 +600,69 @@
           </div>
         </section>
 
+        <!-- VIEW C2: FORM ENQUIRIES & LEADS -->
+        <section id="view-inquiries" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Form Enquiries &amp; User Submissions</h2>
+              <p>Contact Form, Room Enquiry Popup aur WhatsApp Form se aayi sabhi user details yahan live show hoti hain.</p>
+            </div>
+            <button type="button" id="refreshInquiriesBtn" class="btn-gold">
+              <i class="fa-solid fa-rotate"></i> Refresh Enquiries
+            </button>
+          </div>
+
+          <div class="stat-cards">
+            <div class="pastel-card cream">
+              <div class="pastel-icon"><i class="fa-solid fa-inbox"></i></div>
+              <div>
+                <strong id="inqStatTotal">0</strong>
+                <span>Total Enquiries</span>
+              </div>
+            </div>
+            <div class="pastel-card blue">
+              <div class="pastel-icon"><i class="fa-solid fa-bell"></i></div>
+              <div>
+                <strong id="inqStatNew">0</strong>
+                <span>New Unread</span>
+              </div>
+            </div>
+            <div class="pastel-card green">
+              <div class="pastel-icon"><i class="fa-solid fa-phone-volume"></i></div>
+              <div>
+                <strong id="inqStatContacted">0</strong>
+                <span>Contacted</span>
+              </div>
+            </div>
+            <div class="pastel-card violet">
+              <div class="pastel-icon"><i class="fa-solid fa-circle-check"></i></div>
+              <div>
+                <strong id="inqStatClosed">0</strong>
+                <span>Closed</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-box">
+            <div class="inquiries-toolbar">
+              <div class="section-pills" id="inquiryStatusPills">
+                <button type="button" class="pill-btn active" data-inq-filter="all">All</button>
+                <button type="button" class="pill-btn" data-inq-filter="new">New</button>
+                <button type="button" class="pill-btn" data-inq-filter="contacted">Contacted</button>
+                <button type="button" class="pill-btn" data-inq-filter="closed">Closed</button>
+              </div>
+              <label class="inquiry-search-box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input id="inquirySearchInput" type="search" placeholder="Search name, phone, email, room, message...">
+              </label>
+            </div>
+
+            <div id="inquiriesList" class="inquiries-list">
+              <div class="empty-state">Loading enquiries...</div>
+            </div>
+          </div>
+        </section>
+
         <!-- VIEW D: SETTINGS (CHANGE PASSWORD & HEALTH) -->
         <section id="view-settings" class="view-panel" hidden>
           <div class="welcome-head">
@@ -668,7 +746,7 @@
       <button type="button" class="mb-item active" data-nav="overview"><i class="fa-solid fa-house-laptop"></i><span>Dashboard</span></button>
       <button type="button" class="mb-item" data-nav="home"><i class="fa-solid fa-house"></i><span>Home</span></button>
       <button type="button" class="mb-item" data-nav="rooms"><i class="fa-solid fa-bed"></i><span>Rooms</span></button>
-      <button type="button" class="mb-item" data-nav="gallery"><i class="fa-solid fa-images"></i><span>Gallery</span></button>
+      <button type="button" class="mb-item" data-nav="inquiries"><i class="fa-solid fa-inbox"></i><span>Enquiries</span></button>
       <button type="button" class="mb-item" data-nav="settings"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
     </nav>
   </div>

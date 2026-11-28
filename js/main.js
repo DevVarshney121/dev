@@ -634,6 +634,37 @@ inquiryModal.addEventListener("click", e => { if (e.target === inquiryModal) clo
 
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeInquiry(); });
 
+async function saveInquiryToDashboard(formEl, meta = {}, keepalive = false) {
+  const d = Object.fromEntries(new FormData(formEl).entries());
+  const payload = {
+    source: meta.source || d.source || "Website Form",
+    channel: meta.channel || "web",
+    pageUrl: `${location.pathname || "/"}${location.search || ""}`,
+    name: String(d.name || "").trim(),
+    phone: String(d.phone || "").trim(),
+    email: String(d.email || "").trim(),
+    roomType: String(d.roomType || "").trim(),
+    roomPrice: String(d.roomPrice || "").trim(),
+    moveDate: String(d.moveDate || "").trim(),
+    occupants: String(d.occupants || "").trim(),
+    roomPreference: String(d.roomPreference || "").trim(),
+    washroomPreference: String(d.washroomPreference || "").trim(),
+    message: String(d.message || "").trim(),
+  };
+
+  const res = await fetch("/api/inquiry", {
+    method: "POST",
+    keepalive: Boolean(keepalive),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || `Dashboard save failed (${res.status})`);
+  }
+  return data;
+}
+
 inquiryForm?.addEventListener("submit", async e => {
   e.preventDefault();
   if (!inquiryForm.reportValidity()) return;
@@ -642,13 +673,21 @@ inquiryForm?.addEventListener("submit", async e => {
   submitBtn.textContent = "Sending...";
   inquiryNotice.style.display = "none";
   try {
-    const response = await fetch(FORMSPREE_ENDPOINT, {
-      method: "POST",
-      body: new FormData(inquiryForm),
-      headers: { Accept: "application/json" }
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.errors?.map(x => x.message).join(", ") || `Submission failed (${response.status})`);
+    const [fsRes, dbRes] = await Promise.allSettled([
+      fetch(FORMSPREE_ENDPOINT, {
+        method: "POST",
+        body: new FormData(inquiryForm),
+        headers: { Accept: "application/json" }
+      }).then(async r => {
+        const resJson = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(resJson.errors?.map(x => x.message).join(", ") || `Submission failed (${r.status})`);
+        return resJson;
+      }),
+      saveInquiryToDashboard(inquiryForm, { source: "Room Enquiry Popup", channel: "web" })
+    ]);
+    if (fsRes.status !== "fulfilled" && dbRes.status !== "fulfilled") {
+      throw dbRes.reason || fsRes.reason || new Error("Submission failed. Please try again.");
+    }
     inquiryNotice.style.display = "block";
     inquiryNotice.textContent = "Thank you! Your enquiry has been sent successfully.";
     setTimeout(() => {
@@ -668,6 +707,7 @@ inquiryForm?.addEventListener("submit", async e => {
 
 inquiryModal.querySelector("[data-inquiry-whatsapp]")?.addEventListener("click", () => {
   if (!inquiryForm.reportValidity()) return;
+  saveInquiryToDashboard(inquiryForm, { source: "Room Enquiry Popup", channel: "whatsapp" }, true).catch(() => {});
   if (!CONFIG.whatsappNumber) return;
   const d = Object.fromEntries(new FormData(inquiryForm).entries());
   const message = `The Elite Stay PG & Hostel Room Enquiry\n\nRoom: ${d.roomType}\nPrice: ${d.roomPrice || "Not specified"}\nName: ${d.name}\nPhone: ${d.phone}\nMove-in: ${d.moveDate}\nRoom Preference: ${d.roomPreference}\nWashroom: ${d.washroomPreference}\nMessage: ${d.message || "No message"}`;
@@ -691,13 +731,21 @@ if(contactInquiryForm){
     button.textContent="Sending...";
     notice.style.display="none";
     try{
-      const response=await fetch(FORMSPREE_ENDPOINT,{
-        method:"POST",
-        body:new FormData(contactInquiryForm),
-        headers:{Accept:"application/json"}
-      });
-      const result=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(result.errors?.map(x=>x.message).join(", ")||`Submission failed (${response.status})`);
+      const [fsRes, dbRes] = await Promise.allSettled([
+        fetch(FORMSPREE_ENDPOINT,{
+          method:"POST",
+          body:new FormData(contactInquiryForm),
+          headers:{Accept:"application/json"}
+        }).then(async r => {
+          const resJson = await r.json().catch(()=>({}));
+          if(!r.ok)throw new Error(resJson.errors?.map(x=>x.message).join(", ")||`Submission failed (${r.status})`);
+          return resJson;
+        }),
+        saveInquiryToDashboard(contactInquiryForm, { source: "Contact Form", channel: "web" })
+      ]);
+      if (fsRes.status !== "fulfilled" && dbRes.status !== "fulfilled") {
+        throw dbRes.reason || fsRes.reason || new Error("Submission failed. Please try again.");
+      }
       notice.style.display="block";
       notice.textContent="Thank you! Your inquiry has been sent successfully.";
       contactInquiryForm.reset();
@@ -710,7 +758,7 @@ if(contactInquiryForm){
     }
   });
 
-  contactInquiryForm.querySelector("[data-send-whatsapp]")?.addEventListener("click",e=>{e.preventDefault();if(!contactInquiryForm.reportValidity())return;if(!CONFIG.whatsappNumber){notice.style.display="block";notice.textContent="WhatsApp is not configured yet. Add the real WhatsApp number in js/main.js before using this button.";return;}const d=Object.fromEntries(new FormData(contactInquiryForm).entries());
+  contactInquiryForm.querySelector("[data-send-whatsapp]")?.addEventListener("click",e=>{e.preventDefault();if(!contactInquiryForm.reportValidity())return;saveInquiryToDashboard(contactInquiryForm, { source: "Contact Form", channel: "whatsapp" }, true).catch(() => {});if(!CONFIG.whatsappNumber){notice.style.display="block";notice.textContent="WhatsApp is not configured yet. Add the real WhatsApp number in js/main.js before using this button.";return;}const d=Object.fromEntries(new FormData(contactInquiryForm).entries());
   const message=`The Elite Stay PG & Hostel Inquiry\n\nName: ${d.name}\nPhone: ${d.phone}\nEmail: ${d.email||"Not provided"}\nRoom: ${d.roomType}\nMove-in: ${d.moveDate||"Not specified"}\nOccupants: ${d.occupants||"Not specified"}\nMessage: ${d.message||"No message"}`;
   window.open(`https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`,"_blank","noopener");
   });
