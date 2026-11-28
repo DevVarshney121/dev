@@ -42,6 +42,10 @@ function enhanceResponse(res) {
 }
 
 const server = http.createServer(async (req, res) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
   enhanceResponse(res);
   const urlObj = new URL(req.url, `http://localhost:${PORT}`);
   let reqPath = decodeURIComponent(urlObj.pathname);
@@ -50,7 +54,7 @@ const server = http.createServer(async (req, res) => {
   if (reqPath.startsWith("/api/")) {
     const apiName = reqPath.replace(/^\/api\//, "").replace(/\/$/, "");
     const apiFile = path.join(ROOT_DIR, "api", `${apiName}.js`);
-    if (fs.existsSync(apiFile) && !apiName.startsWith("_")) {
+    if (/^[a-z0-9_-]+$/i.test(apiName) && fs.existsSync(apiFile) && !apiName.startsWith("_")) {
       try {
         delete require.cache[require.resolve(apiFile)];
         const handler = require(apiFile);
@@ -75,7 +79,7 @@ const server = http.createServer(async (req, res) => {
   // 3. Static file serve karna (Security check: ROOT_DIR ke bahar na jaye)
   const safeRel = reqPath.replace(/^\/+/, "");
   const fullPath = path.resolve(ROOT_DIR, safeRel);
-  if (!fullPath.startsWith(ROOT_DIR)) {
+  if (fullPath !== ROOT_DIR && !fullPath.startsWith(ROOT_DIR + path.sep)) {
     res.statusCode = 403;
     return res.end("Forbidden");
   }

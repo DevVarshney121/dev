@@ -3,13 +3,20 @@
 // ============================================================================
 // Home Page ka saara dynamic data read aur save karta hai:
 //   GET  /api/home -> Public (index.html aur Admin Dashboard dono use karte hain)
-//   POST /api/home -> Admin-only (Dashboard se save kiya gaya section/page update)
+//   POST /api/home -> Admin-only (Same-origin CSRF check + signed admin session)
 // ============================================================================
 
-const { callEdgeFunction, readJsonBody, sendJson } = require("./_lib/cms-proxy");
+const {
+  callEdgeFunction,
+  readJsonBody,
+  sendJson,
+  verifySameOriginRequest,
+} = require("./_lib/cms-proxy");
 
 module.exports = async function handler(req, res) {
   try {
+    if (!verifySameOriginRequest(req, res)) return;
+
     if (req.method === "GET") {
       const result = await callEdgeFunction("home", { method: "GET", req });
       return sendJson(res, result.status, result.data);
@@ -27,6 +34,10 @@ module.exports = async function handler(req, res) {
 
     return sendJson(res, 405, { ok: false, error: "Method not allowed." });
   } catch (err) {
-    return sendJson(res, 500, { ok: false, error: err.message || "Home API error." });
+    if (err?.status === 413) {
+      return sendJson(res, 413, { ok: false, error: "Payload too large." });
+    }
+    console.error("[api/home] Error:", err);
+    return sendJson(res, 500, { ok: false, error: "Unable to process Home content request." });
   }
 };

@@ -1,0 +1,15 @@
+# Environment & secret files (never commit to Git)
+.env
+.env.*
+!.env.example
+
+# Deployment & local build artifacts
+.vercel
+node_modules/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db

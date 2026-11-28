@@ -45,6 +45,8 @@
   function previewSrc(src) {
     const clean = String(src || "").trim();
     if (!clean) return "";
+    const schemeCheck = clean.replace(/[\u0000-\u0020]+/g, "");
+    if (/^(javascript|vbscript):|^data:(text\/html|image\/svg\+xml)/i.test(schemeCheck)) return "";
     if (/^(https?:|data:|blob:|\/)/i.test(clean)) return clean;
     return "/" + clean.replace(/^\.?\//, "");
   }

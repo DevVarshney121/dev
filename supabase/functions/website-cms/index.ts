@@ -3,11 +3,12 @@
 // ============================================================================
 // Ye Edge Function aapke backend ka main engine hai. Ye Supabase cloud par
 // chalta hai aur niche diye gaye saare kaam safely handle karta hai:
-//   1. Admin Login (Password verification + Brute-force lock)
-//   2. Forgot Password (Date of Birth verification -> New password save)
+//   1. Admin Login (PBKDF2-SHA256 verification + 5-attempt Brute-force lock)
+//   2. Forgot Password (DOB verification -> New password + session invalidation)
 //   3. Change Password (Dashboard Settings se password badalna)
-//   4. Home Page Content Read & Save (Section-by-section aur full update)
-//   5. Image Upload & Delete (Supabase Storage bucket: "website-media")
+//   4. Website Pages Read & Save (Section-by-section aur full update + validation)
+//   5. Hardened Media Upload & Delete (Magic-byte verify, UUID filename, Supabase Storage)
+//   6. Structured Security Audit Logging (Server-side only)
 // ============================================================================
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -19,6 +20,8 @@ const MEDIA_BUCKET = "website-media";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
+const MAX_CONTENT_JSON_BYTES = 512 * 1024; // 512 KB cap per page save
+const ALLOWED_PAGE_KEYS = new Set(["home", "about", "rooms", "facilities", "gallery", "contact"]);
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -29,7 +32,20 @@ const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 });
 
 // ----------------------------------------------------------------------------
-// Helper: JSON response (No caching so live edits reflect immediately)
+// Helper: Server-side security audit logger (Never logs secrets or passwords)
+// ----------------------------------------------------------------------------
+function auditLog(event: string, meta: Record<string, unknown> = {}) {
+  console.info(
+    JSON.stringify({
+      audit: event,
+      ts: new Date().toISOString(),
+      ...meta,
+    }),
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Helper: JSON response (No caching, nosniff, server-to-server proxy only)
 // ----------------------------------------------------------------------------
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -37,15 +53,13 @@ function jsonResponse(data: unknown, status = 200): Response {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, no-cache, must-revalidate",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "authorization, content-type, x-admin-session",
-      "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
 
 // ----------------------------------------------------------------------------
-// Helper: Constant-time string/byte comparison (Prevents timing attacks)
+// Helper: Constant-time byte comparison (Prevents timing attacks)
 // ----------------------------------------------------------------------------
 function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
   if (a.length !== b.length) return false;
@@ -190,7 +204,6 @@ async function verifySessionToken(
 
 // ----------------------------------------------------------------------------
 // Helper: Date of Birth Normalization
-// Accepts "05-06-2005", "05/06/2005", or "2005-06-05" -> normalizes to "05-06-2005"
 // ----------------------------------------------------------------------------
 function normalizeDob(raw: string): string {
   const trimmed = String(raw || "").trim();
@@ -227,12 +240,85 @@ async function requireAdmin(req: Request): Promise<{ ok: true; authRow: any } | 
   return { ok: true, authRow };
 }
 
-function sanitizeFileName(name: string): string {
-  return String(name || "image")
+function sanitizeSegment(name: string, fallback = "general"): string {
+  const clean = String(name || "")
     .toLowerCase()
-    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 80) || "upload";
+    .slice(0, 40);
+  return clean || fallback;
+}
+
+// ----------------------------------------------------------------------------
+// Helper: Magic-byte verification for images & videos (blocks SVG/HTML/executables)
+// ----------------------------------------------------------------------------
+function detectVerifiedMedia(
+  bytes: Uint8Array,
+  declaredMime: string,
+): { mime: string; ext: string } | null {
+  if (bytes.length < 12) return null;
+
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return { mime: "image/jpeg", ext: ".jpg" };
+  }
+
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return { mime: "image/png", ext: ".png" };
+  }
+
+  // GIF: GIF87a / GIF89a
+  if (
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return { mime: "image/gif", ext: ".gif" };
+  }
+
+  // WebP: RIFF....WEBP
+  if (
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return { mime: "image/webp", ext: ".webp" };
+  }
+
+  // WebM / Matroska: 1A 45 DF A3
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+    return { mime: "video/webm", ext: ".webm" };
+  }
+
+  // MP4 / QuickTime MOV: ....ftyp
+  if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    const isQtBrand =
+      (bytes[8] === 0x71 && bytes[9] === 0x74) ||
+      declaredMime.toLowerCase() === "video/quicktime";
+    return isQtBrand
+      ? { mime: "video/quicktime", ext: ".mov" }
+      : { mime: "video/mp4", ext: ".mp4" };
+  }
+
+  return null;
 }
 
 // ============================================================================
@@ -240,7 +326,7 @@ function sanitizeFileName(name: string): string {
 // ============================================================================
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
-    return jsonResponse({ ok: true });
+    return jsonResponse({ ok: false, error: "Method not allowed." }, 405);
   }
 
   try {
@@ -254,7 +340,10 @@ Deno.serve(async (req: Request) => {
         .select("page_key")
         .eq("page_key", "home")
         .maybeSingle();
-      if (error) return jsonResponse({ ok: false, error: error.message }, 500);
+      if (error) {
+        console.error("[website-cms] health DB error:", error.message);
+        return jsonResponse({ ok: false, error: "Database health check failed." }, 500);
+      }
       return jsonResponse({ ok: true, service: "elite-stay-cms", status: "connected" });
     }
 
@@ -282,7 +371,11 @@ Deno.serve(async (req: Request) => {
         .update({ admin_theme: theme, updated_at: new Date().toISOString() })
         .eq("id", 1);
 
-      if (error) return jsonResponse({ ok: false, error: error.message }, 500);
+      if (error) {
+        console.error("[website-cms] theme update error:", error.message);
+        return jsonResponse({ ok: false, error: "Unable to save theme." }, 500);
+      }
+      auditLog("admin_theme_changed", { theme });
       return jsonResponse({ ok: true, theme });
     }
 
@@ -319,6 +412,10 @@ Deno.serve(async (req: Request) => {
           })
           .eq("id", 1);
 
+        auditLog(shouldLock ? "admin_login_locked" : "admin_login_failed", {
+          attemptsLeft: shouldLock ? 0 : MAX_FAILED_ATTEMPTS - nextFails,
+        });
+
         return jsonResponse(
           {
             ok: false,
@@ -340,6 +437,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", 1);
 
       const token = await createSessionToken(authRow.session_version);
+      auditLog("admin_login_success");
       return jsonResponse({ ok: true, token, theme: authRow.admin_theme || "dark-gold" });
     }
 
@@ -384,6 +482,8 @@ Deno.serve(async (req: Request) => {
           })
           .eq("id", 1);
 
+        auditLog("admin_password_reset_failed", { locked: shouldLock });
+
         return jsonResponse(
           {
             ok: false,
@@ -410,6 +510,7 @@ Deno.serve(async (req: Request) => {
         })
         .eq("id", 1);
 
+      auditLog("admin_password_reset");
       return jsonResponse({ ok: true, message: "Password reset successful! You can now log in." });
     }
 
@@ -434,6 +535,7 @@ Deno.serve(async (req: Request) => {
 
       const matched = await verifySecret(currentPassword, check.authRow.password_hash);
       if (!matched) {
+        auditLog("admin_password_change_failed");
         return jsonResponse({ ok: false, error: "Current password is incorrect." }, 401);
       }
 
@@ -449,14 +551,13 @@ Deno.serve(async (req: Request) => {
         .eq("id", 1);
 
       const newToken = await createSessionToken(nextSessionVersion);
+      auditLog("admin_password_changed");
       return jsonResponse({
         ok: true,
         token: newToken,
         message: "Password updated successfully!",
       });
     }
-
-    const ALLOWED_PAGE_KEYS = new Set(["home", "about", "rooms", "facilities", "gallery", "contact"]);
 
     // 6. GET WEBSITE PAGE CONTENT (Public - supports route=home or route=page&key=about)
     if (req.method === "GET" && (route === "home" || route === "page")) {
@@ -473,7 +574,7 @@ Deno.serve(async (req: Request) => {
         .eq("page_key", pageKey)
         .single();
       if (error || !data) {
-        return jsonResponse({ ok: false, error: error?.message || "Page content not found." }, 404);
+        return jsonResponse({ ok: false, error: "Page content not found." }, 404);
       }
       return jsonResponse({
         ok: true,
@@ -496,8 +597,22 @@ Deno.serve(async (req: Request) => {
         return jsonResponse({ ok: false, error: "Invalid page key." }, 400);
       }
 
-      const body = await req.json().catch(() => ({}));
+      const rawText = await req.text();
+      if (rawText.length > MAX_CONTENT_JSON_BYTES) {
+        return jsonResponse({ ok: false, error: "Content payload too large." }, 413);
+      }
+
+      let body: Record<string, any> = {};
+      try {
+        body = JSON.parse(rawText || "{}");
+      } catch {
+        return jsonResponse({ ok: false, error: "Invalid JSON payload." }, 400);
+      }
+
       const sectionKey = typeof body?.sectionKey === "string" ? body.sectionKey.trim() : "";
+      if (sectionKey && !/^[a-zA-Z0-9_]{1,64}$/.test(sectionKey)) {
+        return jsonResponse({ ok: false, error: "Invalid section key." }, 400);
+      }
 
       const { data: existingRow, error: fetchErr } = await supabaseAdmin
         .from("cms_pages")
@@ -517,7 +632,7 @@ Deno.serve(async (req: Request) => {
           ...nextContent,
           [sectionKey]: body.sectionData,
         };
-      } else if (body?.content && typeof body.content === "object") {
+      } else if (body?.content && typeof body.content === "object" && !Array.isArray(body.content)) {
         nextContent = body.content;
       } else {
         return jsonResponse({ ok: false, error: "Invalid request payload." }, 400);
@@ -532,9 +647,11 @@ Deno.serve(async (req: Request) => {
         .single();
 
       if (updateErr) {
-        return jsonResponse({ ok: false, error: updateErr.message }, 500);
+        console.error("[website-cms] page update error:", updateErr.message);
+        return jsonResponse({ ok: false, error: "Failed to save page changes." }, 500);
       }
 
+      auditLog("cms_page_updated", { pageKey, sectionKey: sectionKey || "FULL_PAGE" });
       return jsonResponse({
         ok: true,
         page: pageKey,
@@ -548,48 +665,65 @@ Deno.serve(async (req: Request) => {
       const check = await requireAdmin(req);
       if (!check.ok) return check.res;
 
-      const pageFilter = url.searchParams.get("page") || "home";
+      const pageFilter = String(url.searchParams.get("page") || "home").toLowerCase().trim();
+      if (!ALLOWED_PAGE_KEYS.has(pageFilter)) {
+        return jsonResponse({ ok: false, error: "Invalid page filter." }, 400);
+      }
       const { data, error } = await supabaseAdmin
         .from("cms_media_assets")
-        .select("*")
+        .select("id, page_key, section_key, file_name, storage_path, public_url, mime_type, file_size, created_at")
         .eq("page_key", pageFilter)
         .order("created_at", { ascending: false })
         .limit(100);
 
-      if (error) return jsonResponse({ ok: false, error: error.message }, 500);
+      if (error) {
+        console.error("[website-cms] list media error:", error.message);
+        return jsonResponse({ ok: false, error: "Unable to list media." }, 500);
+      }
       return jsonResponse({ ok: true, items: data || [] });
     }
 
-    // 9. UPLOAD IMAGE / MEDIA FILE (Admin-only)
+    // 9. UPLOAD IMAGE / VIDEO FILE (Admin-only - magic-byte + cryptographic UUID path)
     if (req.method === "POST" && route === "media") {
       const check = await requireAdmin(req);
       if (!check.ok) return check.res;
 
       const formData = await req.formData();
       const file = formData.get("file");
-      const pageKey = sanitizeFileName(String(formData.get("pageKey") || "home"));
-      const sectionKey = sanitizeFileName(String(formData.get("sectionKey") || "general"));
+      const rawPageKey = String(formData.get("pageKey") || "home").toLowerCase().trim();
+      const pageKey = ALLOWED_PAGE_KEYS.has(rawPageKey) ? rawPageKey : "home";
+      const sectionKey = sanitizeSegment(String(formData.get("sectionKey") || "general"));
 
       if (!(file instanceof File)) {
-        return jsonResponse({ ok: false, error: "No image file provided." }, 400);
+        return jsonResponse({ ok: false, error: "No valid media file provided." }, 400);
       }
-      if (file.size > 10 * 1024 * 1024) {
-        return jsonResponse({ ok: false, error: "File size must be under 10 MB." }, 400);
+      if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+        return jsonResponse({ ok: false, error: "File size must be between 1 byte and 10 MB." }, 400);
       }
 
-      const cleanName = sanitizeFileName(file.name || "photo.jpg");
-      const storagePath = `${pageKey}/${sectionKey}/${Date.now()}-${cleanName}`;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      const verified = detectVerifiedMedia(bytes, file.type || "");
+      if (!verified) {
+        auditLog("media_upload_rejected", { pageKey, sectionKey, declaredType: file.type || "unknown" });
+        return jsonResponse(
+          { ok: false, error: "Only verified JPG, PNG, WebP, GIF, MP4, WebM or MOV files are allowed." },
+          400,
+        );
+      }
+
+      const safeFileName = `${crypto.randomUUID()}${verified.ext}`;
+      const storagePath = `${pageKey}/${sectionKey}/${safeFileName}`;
 
       const { error: uploadErr } = await supabaseAdmin.storage
         .from(MEDIA_BUCKET)
         .upload(storagePath, bytes, {
-          contentType: file.type || "image/jpeg",
+          contentType: verified.mime,
           upsert: false,
         });
 
       if (uploadErr) {
-        return jsonResponse({ ok: false, error: uploadErr.message }, 500);
+        console.error("[website-cms] storage upload error:", uploadErr.message);
+        return jsonResponse({ ok: false, error: "Media upload failed." }, 500);
       }
 
       const { data: pub } = supabaseAdmin.storage.from(MEDIA_BUCKET).getPublicUrl(storagePath);
@@ -600,23 +734,25 @@ Deno.serve(async (req: Request) => {
         .insert({
           page_key: pageKey,
           section_key: sectionKey,
-          file_name: cleanName,
+          file_name: safeFileName,
           storage_path: storagePath,
           public_url: publicUrl,
-          mime_type: file.type || "image/jpeg",
+          mime_type: verified.mime,
           file_size: file.size,
         })
         .select("*")
         .single();
 
       if (dbErr) {
-        return jsonResponse({ ok: false, error: dbErr.message }, 500);
+        console.error("[website-cms] asset insert error:", dbErr.message);
+        return jsonResponse({ ok: false, error: "Unable to record uploaded asset." }, 500);
       }
 
+      auditLog("media_uploaded", { pageKey, sectionKey, mime: verified.mime, size: file.size });
       return jsonResponse({ ok: true, asset: assetRow });
     }
 
-    // 10. DELETE UPLOADED MEDIA FILE (Admin-only)
+    // 10. DELETE UPLOADED MEDIA FILE (Admin-only - verified path pattern)
     if (req.method === "DELETE" && route === "media") {
       const check = await requireAdmin(req);
       if (!check.ok) return check.res;
@@ -627,25 +763,32 @@ Deno.serve(async (req: Request) => {
 
       let targetPath = storagePath;
       if (!targetPath && publicUrl.includes(`/${MEDIA_BUCKET}/`)) {
-        targetPath = publicUrl.split(`/${MEDIA_BUCKET}/`)[1] || "";
+        targetPath = decodeURIComponent(publicUrl.split(`/${MEDIA_BUCKET}/`)[1] || "").split("?")[0];
       }
-      if (!targetPath) {
-        return jsonResponse({ ok: false, error: "Missing storagePath or publicUrl." }, 400);
+      if (
+        !targetPath ||
+        targetPath.includes("..") ||
+        !/^[a-z0-9_-]+\/[a-z0-9_-]+\/[a-z0-9._-]+$/i.test(targetPath)
+      ) {
+        return jsonResponse({ ok: false, error: "Invalid storage path or public URL." }, 400);
       }
 
       const { error: removeErr } = await supabaseAdmin.storage
         .from(MEDIA_BUCKET)
         .remove([targetPath]);
       if (removeErr) {
-        return jsonResponse({ ok: false, error: removeErr.message }, 500);
+        console.error("[website-cms] storage remove error:", removeErr.message);
+        return jsonResponse({ ok: false, error: "Unable to remove storage file." }, 500);
       }
 
       await supabaseAdmin.from("cms_media_assets").delete().eq("storage_path", targetPath);
+      auditLog("media_deleted", { storagePath: targetPath });
       return jsonResponse({ ok: true, deletedPath: targetPath });
     }
 
     return jsonResponse({ ok: false, error: "Unknown route." }, 404);
   } catch (err: any) {
-    return jsonResponse({ ok: false, error: err?.message || "Server error." }, 500);
+    console.error("[website-cms] Unhandled exception:", err?.message || err);
+    return jsonResponse({ ok: false, error: "Internal server error." }, 500);
   }
 });

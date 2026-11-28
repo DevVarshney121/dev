@@ -2,8 +2,8 @@
 // SHARED BACKEND HELPER: api/_lib/cms-proxy.js
 // ============================================================================
 // Ye helper file aapke saare /api/* routes ko Supabase Edge Function
-// ("website-cms") se connect karti hai aur secure admin login cookie handle
-// karti hai. Note: Is file me koi bhi private password ya secret key nahi hai.
+// ("website-cms") se connect karti hai aur secure admin login cookie,
+// CSRF same-origin verification, size caps aur rate limiting handle karti hai.
 // ============================================================================
 
 const SUPABASE_EDGE_URL =
@@ -18,6 +18,10 @@ const SUPABASE_ANON_KEY =
 
 const SESSION_COOKIE_NAME = "elite_admin_session";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 days
+const MAX_JSON_BYTES = 1024 * 1024; // 1 MB
+const MAX_MEDIA_BYTES = Math.floor(4.5 * 1024 * 1024); // 4.5 MB (Vercel limit)
+
+const ipRateBuckets = new Map();
 
 // Browser ke cookies me se hamari admin session cookie nikalna
 function getCookie(req, name) {
@@ -67,13 +71,89 @@ function clearSessionCookie(req, res) {
   res.setHeader("Set-Cookie", parts.join("; "));
 }
 
-// Request ka raw body buffer read karna (JSON aur Image upload dono ke liye)
-function readRawBuffer(req) {
+// CSRF Protection: State-changing requests (POST/PUT/DELETE) sirf same-origin se allow karna
+function normalizeLocalHost(host) {
+  return String(host || "").toLowerCase().replace(/^127\.0\.0\.1(:|$)/, "localhost$1");
+}
+
+function verifySameOriginRequest(req, res) {
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return true;
+  }
+
+  const fetchSite = String(req.headers["sec-fetch-site"] || "").toLowerCase();
+  if (fetchSite === "cross-site") {
+    sendJson(res, 403, { ok: false, error: "Cross-site request blocked." });
+    return false;
+  }
+
+  const expectedHost = normalizeLocalHost(req.headers["x-forwarded-host"] || req.headers.host);
+  const originHeader = String(req.headers.origin || req.headers.referer || "").trim();
+  if (originHeader && expectedHost) {
+    try {
+      const originHost = normalizeLocalHost(new URL(originHeader).host);
+      if (originHost !== expectedHost) {
+        sendJson(res, 403, { ok: false, error: "Origin mismatch blocked." });
+        return false;
+      }
+    } catch {
+      sendJson(res, 403, { ok: false, error: "Invalid request origin." });
+      return false;
+    }
+  }
+  return true;
+}
+
+// Per-IP Sliding-Window Rate Limiter (Brute-force / spam protection)
+function checkRateLimit(req, bucketName, limit = 25, windowMs = 10 * 60 * 1000) {
+  const fwd = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+  const ip = fwd || req.socket?.remoteAddress || "unknown";
+  const key = `${bucketName}:${ip}`;
+  const now = Date.now();
+  const cutoff = now - windowMs;
+
+  if (ipRateBuckets.size > 1000) {
+    ipRateBuckets.clear();
+  }
+
+  const timestamps = (ipRateBuckets.get(key) || []).filter((ts) => ts > cutoff);
+  if (timestamps.length >= limit) {
+    const oldest = timestamps[0];
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    ipRateBuckets.set(key, timestamps);
+    return { allowed: false, retryAfterSeconds };
+  }
+  timestamps.push(now);
+  ipRateBuckets.set(key, timestamps);
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+// Request ka raw body buffer size-limit ke sath read karna
+function readRawBuffer(req, maxBytes = MAX_MEDIA_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (chunk) => chunks.push(chunk));
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    let total = 0;
+    let aborted = false;
+
+    req.on("data", (chunk) => {
+      if (aborted) return;
+      total += chunk.length;
+      if (total > maxBytes) {
+        aborted = true;
+        const err = new Error("Payload exceeds allowed limit.");
+        err.status = 413;
+        reject(err);
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (!aborted) resolve(Buffer.concat(chunks));
+    });
+    req.on("error", (err) => {
+      if (!aborted) reject(err);
+    });
   });
 }
 
@@ -114,32 +194,39 @@ async function callEdgeFunction(route, options = {}) {
   try {
     data = JSON.parse(text);
   } catch {
-    data = { ok: response.ok, message: text };
+    data = { ok: response.ok, message: "Invalid upstream response." };
   }
   return { status: response.status, data };
 }
 
-// Standard JSON response helper (No caching)
+// Standard JSON response helper (No caching + security headers)
 function sendJson(res, status, data) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
   res.end(JSON.stringify(data));
 }
 
-// Vercel parsed req.body ya raw stream me se JSON object nikalna
-async function readJsonBody(req) {
+// Vercel parsed req.body ya raw stream me se JSON object nikalna (1 MB cap)
+async function readJsonBody(req, maxBytes = MAX_JSON_BYTES) {
   if (req.body && typeof req.body === "object" && !Buffer.isBuffer(req.body)) {
     return req.body;
   }
   if (typeof req.body === "string") {
+    if (Buffer.byteLength(req.body, "utf8") > maxBytes) {
+      const err = new Error("Payload exceeds allowed limit.");
+      err.status = 413;
+      throw err;
+    }
     try {
       return JSON.parse(req.body);
     } catch {
       return {};
     }
   }
-  const buf = await readRawBuffer(req);
+  const buf = await readRawBuffer(req, maxBytes);
   if (!buf.length) return {};
   try {
     return JSON.parse(buf.toString("utf8"));
@@ -149,11 +236,15 @@ async function readJsonBody(req) {
 }
 
 module.exports = {
+  MAX_JSON_BYTES,
+  MAX_MEDIA_BYTES,
   callEdgeFunction,
+  checkRateLimit,
   clearSessionCookie,
   getCookie,
   readJsonBody,
   readRawBuffer,
   sendJson,
   setSessionCookie,
+  verifySameOriginRequest,
 };

@@ -27,7 +27,8 @@
   function safeUrl(url, fallback = "#") {
     const clean = String(url || "").trim();
     if (!clean) return fallback;
-    if (/^javascript:/i.test(clean)) return fallback;
+    const schemeCheck = clean.replace(/[\u0000-\u0020]+/g, "");
+    if (/^(javascript|vbscript):|^data:(text\/html|image\/svg\+xml)/i.test(schemeCheck)) return fallback;
     return clean;
   }
 

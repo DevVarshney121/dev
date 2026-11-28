@@ -244,6 +244,13 @@ if (propertyRoot) {
     };
 
     const slugifyTitle = t => String(t || "").toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const safeMediaUrl = (url, fallback = "") => {
+      const clean = String(url || "").trim();
+      if (!clean) return fallback;
+      const schemeCheck = clean.replace(/[\u0000-\u0020]+/g, "");
+      if (/^(javascript|vbscript):|^data:(text\/html|image\/svg\+xml)/i.test(schemeCheck)) return fallback;
+      return clean;
+    };
 
     function renderProperty(cmsContent, roomsCmsContent) {
       const cmsCards = Array.isArray(cmsContent?.roomsSection?.cards) ? cmsContent.roomsSection.cards : [];
@@ -271,28 +278,28 @@ if (propertyRoot) {
       const gallery = propertyRoot.querySelector("[data-property-gallery]");
       let images = ROOM_MEDIA[room.name] || ROOM_MEDIA["4 Seater Room"] || [];
       if (cmsRoom) {
-        const mainImg = String(cmsRoom.image || "").trim();
+        const mainImg = safeMediaUrl(cmsRoom.image);
         const extras = Array.isArray(cmsRoom.extraImages)
-          ? cmsRoom.extraImages.map(s => String(s || "").trim()).filter(Boolean)
+          ? cmsRoom.extraImages.map(s => safeMediaUrl(s)).filter(Boolean)
           : [];
         const merged = [mainImg, ...extras].filter(Boolean);
         images = Array.from(new Set(merged));
       }
-      if (gallery) {
-        gallery.innerHTML = images.length
-          ? images.map((src,i)=>`<img src="${src}" alt="${room.name} - image ${i+1}" loading="lazy">`).join("")
-          : `<p class="muted" style="padding:20px">No image set for this room.</p>`;
-      }
-
-      const ps = roomsCmsContent?.propertySummarySection || {};
-      const po = roomsCmsContent?.propertyOverviewSection || {};
-      const pc = roomsCmsContent?.propertyCtaSection || {};
       const escHtml = val => String(val ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+      if (gallery) {
+        gallery.innerHTML = images.length
+          ? images.map((src,i)=>`<img src="${escHtml(safeMediaUrl(src))}" alt="${escHtml(room.name)} - image ${i+1}" loading="lazy">`).join("")
+          : `<p class="muted" style="padding:20px">No image set for this room.</p>`;
+      }
+
+      const ps = roomsCmsContent?.propertySummarySection || {};
+      const po = roomsCmsContent?.propertyOverviewSection || {};
+      const pc = roomsCmsContent?.propertyCtaSection || {};
       const withRoomToken = txt => String(txt || "").replace(/\{\{\s*room\s*\}\}/gi, room.name.toLowerCase());
 
       const summaryCard = propertyRoot.querySelector(".property-summary");
@@ -364,7 +371,7 @@ if (propertyRoot) {
             .map(pItem => `<p>${pItem.heading ? `<strong>${escHtml(pItem.heading)}</strong> ` : ""}${escHtml(withRoomToken(pItem.text))}</p>`)
             .join("");
         } else {
-          overviewCopy.innerHTML = `<p><strong>Room Space & Comfort:</strong> The ${room.name.toLowerCase()} is designed for students and working professionals who want a clean, comfortable and well-managed stay. Residents get an individual bed, comfortable mattress, pillow and fresh bedsheet, with a choice of <strong>Balcony</strong> or <strong>Non-Balcony</strong> preference depending on availability.</p><p><strong>Furniture, Study Setup & Personal Almirah:</strong> Every resident gets personal storage with an individual lock, along with a dedicated <strong>study table and chair</strong> for study, assignments or work-from-home use.</p><p><strong>AC, Geyser & Attached Washroom:</strong> The room is equipped with <strong>AC</strong> for comfortable living. Every room has an <strong>Attached Washroom</strong> and access to a 24×7 geyser for hot water, along with regular housekeeping and continuous water supply.</p><p><strong>Homey Meals, High-Speed Wi-Fi & 24×7 Security:</strong> The stay includes high-speed Wi-Fi, nutritious <strong>3-time meals</strong>, RO drinking water, 24×7 power backup, daily housekeeping and CCTV/security support.</p>`;
+          overviewCopy.innerHTML = `<p><strong>Room Space & Comfort:</strong> The ${escHtml(room.name.toLowerCase())} is designed for students and working professionals who want a clean, comfortable and well-managed stay. Residents get an individual bed, comfortable mattress, pillow and fresh bedsheet, with a choice of <strong>Balcony</strong> or <strong>Non-Balcony</strong> preference depending on availability.</p><p><strong>Furniture, Study Setup & Personal Almirah:</strong> Every resident gets personal storage with an individual lock, along with a dedicated <strong>study table and chair</strong> for study, assignments or work-from-home use.</p><p><strong>AC, Geyser & Attached Washroom:</strong> The room is equipped with <strong>AC</strong> for comfortable living. Every room has an <strong>Attached Washroom</strong> and access to a 24×7 geyser for hot water, along with regular housekeeping and continuous water supply.</p><p><strong>Homey Meals, High-Speed Wi-Fi & 24×7 Security:</strong> The stay includes high-speed Wi-Fi, nutritious <strong>3-time meals</strong>, RO drinking water, 24×7 power backup, daily housekeeping and CCTV/security support.</p>`;
         }
       }
 
@@ -377,11 +384,13 @@ if (propertyRoot) {
       }
       const videoWrap = propertyRoot.querySelector("[data-property-video]");
       const videoTitle = propertyRoot.querySelector("[data-property-video-title]");
-      const videoSrc = String(room.videoUrl || "").trim();
+      const videoSrc = safeMediaUrl(room.videoUrl);
       if (videoTitle) videoTitle.textContent = `${room.name} Video`;
       if (videoWrap) {
+        const safePoster = escHtml(safeMediaUrl(images[0] || ""));
+        const safeVid = escHtml(videoSrc);
         videoWrap.innerHTML = videoSrc
-          ? `<video controls playsinline preload="metadata" poster="${images[0] || ""}"><source src="${videoSrc}" type="video/mp4">Your browser does not support the video tag.</video>`
+          ? `<video controls playsinline preload="metadata" poster="${safePoster}"><source src="${safeVid}" type="video/mp4">Your browser does not support the video tag.</video>`
           : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${escHtml(room.name)} Video</strong><small>Admin Dashboard → Property Details me jaakar is room ka video upload ya link add karein.</small></div>`;
       }
 
@@ -441,8 +450,10 @@ if (propertyRoot) {
                 slug: k
               }));
 
-        otherRoomsWrap.innerHTML = otherList.map(item => `<article class="property-other-room-card">
-            ${item.image ? `<div class="property-other-room-image"><img src="${escHtml(item.image)}" alt="${escHtml(item.name)}" loading="lazy"></div>` : ""}
+        otherRoomsWrap.innerHTML = otherList.map(item => {
+          const safeImg = safeMediaUrl(item.image);
+          return `<article class="property-other-room-card">
+            ${safeImg ? `<div class="property-other-room-image"><img src="${escHtml(safeImg)}" alt="${escHtml(item.name)}" loading="lazy"></div>` : ""}
             <div class="property-other-room-body">
               <span class="eyebrow">ROOM OPTION</span>
               <h3>${escHtml(item.name)}</h3>
@@ -453,7 +464,8 @@ if (propertyRoot) {
                 <a class="btn btn-outline" href="property.html?room=${encodeURIComponent(item.slug)}">View Details →</a>
               </div>
             </div>
-          </article>`).join("");
+          </article>`;
+        }).join("");
         otherRoomsWrap.querySelectorAll("[data-other-room-enquiry]").forEach(btn => {
           btn.addEventListener("click", () => openRoomEnquiry(btn.dataset.roomName, btn.dataset.roomPrice));
         });
@@ -918,7 +930,9 @@ document.querySelectorAll("[data-floating-instagram]").forEach(link=>{
     document.body.classList.remove("modal-open");
   }
   function openVideoModal(src, title) {
-    if (!src) return;
+    const cleanSrc = String(src || "").trim();
+    const schemeCheck = cleanSrc.replace(/[\u0000-\u0020]+/g, "");
+    if (!cleanSrc || /^(javascript|vbscript):|^data:(text\/html|image\/svg\+xml)/i.test(schemeCheck)) return;
     if (!modal) {
       modal = document.createElement("div");
       modal.className = "modal-backdrop";
@@ -940,7 +954,7 @@ document.querySelectorAll("[data-floating-instagram]").forEach(link=>{
     const vidEl = modal.querySelector("video");
     if (titleEl) titleEl.textContent = (title ? title + " — " : "") + "Room Tour Video";
     if (vidEl) {
-      vidEl.src = src;
+      vidEl.src = cleanSrc;
       vidEl.play().catch(() => {});
     }
     modal.classList.add("show");
