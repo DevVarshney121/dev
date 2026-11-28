@@ -242,10 +242,12 @@ if (propertyRoot) {
     propertyRoot.querySelector("[data-property-title]").textContent = room.name;
     const priceEl = propertyRoot.querySelector("[data-property-price]");
     if (priceEl) {
-      priceEl.innerHTML = String(room.price || "").trim()
+      const hasPrice = Boolean(String(room.price || "").trim());
+      priceEl.innerHTML = hasPrice
         ? `${room.price}<small> ${room.priceUnit || "/ month"}</small>`
         : "";
-      priceEl.hidden = !String(room.price || "").trim();
+      priceEl.hidden = !hasPrice;
+      priceEl.style.display = hasPrice ? "" : "none";
     }
     propertyRoot.querySelector("[data-property-type]").textContent = room.type;
     propertyRoot.querySelector("[data-property-furnishing]").textContent = room.furnishing;

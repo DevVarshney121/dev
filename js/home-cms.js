@@ -27,11 +27,17 @@
   }
 
   // Helper: text update kare aur agar empty ("") ho toh element ko hide kare
+  function toggleHidden(el, shouldHide) {
+    if (!el) return;
+    el.hidden = shouldHide;
+    el.style.display = shouldHide ? "none" : "";
+  }
+
   function setTextOrHide(el, value) {
     if (!el || value === undefined) return;
     const str = String(value);
     el.textContent = str;
-    el.hidden = !str.trim();
+    toggleHidden(el, !str.trim());
   }
 
   function setButtonOrHide(btn, textVal, urlVal) {
@@ -39,7 +45,7 @@
     if (textVal !== undefined) {
       const str = String(textVal);
       btn.textContent = str;
-      btn.hidden = !str.trim();
+      toggleHidden(btn, !str.trim());
     }
     if (urlVal !== undefined && String(urlVal).trim()) {
       btn.setAttribute("href", safeUrl(urlVal));
@@ -75,7 +81,7 @@
           !/^\s/.test(highlight);
         const spacer = needsSpace ? " " : "";
         h1.innerHTML = `${esc(prefix)}${spacer}${highlight ? `<span>${esc(highlight)}</span>` : ""}`;
-        h1.hidden = !(prefix.trim() || highlight.trim());
+        toggleHidden(h1, !(prefix.trim() || highlight.trim()));
       }
       setTextOrHide(sub, h.subtitle);
       setButtonOrHide(primaryBtn, h.primaryBtnText, h.primaryBtnUrl);
@@ -83,7 +89,7 @@
 
       if (points && Array.isArray(h.points)) {
         points.innerHTML = h.points.map((pt) => `<span>${esc(pt)}</span>`).join("");
-        points.hidden = h.points.length === 0;
+        toggleHidden(points, h.points.length === 0);
       }
       if (photoWrap && photoImg) {
         if (String(h.image || "").trim()) {
@@ -104,7 +110,7 @@
     const statsWrap = document.querySelector(".stats-wrap");
     const statsGrid = statsWrap?.querySelector(".stats");
     if (statsGrid && Array.isArray(data.stats)) {
-      statsWrap.hidden = data.stats.length === 0;
+      toggleHidden(statsWrap, data.stats.length === 0);
       statsGrid.innerHTML = data.stats
         .map(
           (item) => `<div class="stat">
@@ -210,7 +216,7 @@
       const list = aboutSectionEl.querySelector("ul.check-list");
       if (list && Array.isArray(ab.bullets)) {
         list.innerHTML = ab.bullets.map((b) => `<li>${esc(b)}</li>`).join("");
-        list.hidden = ab.bullets.length === 0;
+        toggleHidden(list, ab.bullets.length === 0);
       }
       setButtonOrHide(aboutSectionEl.querySelector("a.btn"), ab.buttonText, ab.buttonUrl);
       if (collage && Array.isArray(ab.images)) {
@@ -218,7 +224,7 @@
         collage.innerHTML = imgs
           .map((img) => `<img src="${esc(safeUrl(img.src))}" alt="${esc(img.alt || "")}" loading="lazy">`)
           .join("");
-        collage.hidden = imgs.length === 0;
+        toggleHidden(collage, imgs.length === 0);
       }
     }
 
@@ -241,7 +247,7 @@
         galleryStrip.innerHTML = imgs
           .map((img) => `<img src="${esc(safeUrl(img.src))}" alt="${esc(img.alt || "")}" loading="lazy">`)
           .join("");
-        galleryStrip.hidden = imgs.length === 0;
+        toggleHidden(galleryStrip, imgs.length === 0);
       }
     }
 
@@ -264,7 +270,7 @@
         residentStrip.innerHTML = imgs
           .map((img) => `<img src="${esc(safeUrl(img.src))}" alt="${esc(img.alt || "")}" loading="lazy">`)
           .join("");
-        residentStrip.hidden = imgs.length === 0;
+        toggleHidden(residentStrip, imgs.length === 0);
       }
     }
 
@@ -281,7 +287,7 @@
       const pills = foodSectionEl.querySelector(".feature-pills");
       if (pills && Array.isArray(fd.pills)) {
         pills.innerHTML = fd.pills.map((pl) => `<span class="pill">${esc(pl)}</span>`).join("");
-        pills.hidden = fd.pills.length === 0;
+        toggleHidden(pills, fd.pills.length === 0);
       }
       setButtonOrHide(foodSectionEl.querySelector("a.btn"), fd.buttonText, fd.buttonUrl);
       if (Array.isArray(fd.cards)) {
