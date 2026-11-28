@@ -20,9 +20,10 @@
     about: null,
     rooms: null,
     facilities: null,
+    gallery: null,
   };
   let activeNavView = "overview";
-  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all" };
+  const sectionFilterByPage = { home: "all", about: "all", rooms: "all", facilities: "all", gallery: "all" };
   const collapsedSections = new Set();
 
   // ==========================================================================
@@ -92,7 +93,7 @@
     } catch {}
   }
 
-  const lastServerJson = { home: "", about: "", rooms: "", facilities: "" };
+  const lastServerJson = { home: "", about: "", rooms: "", facilities: "", gallery: "" };
 
   async function apiJson(url, options = {}) {
     const res = await fetch(url, {
@@ -169,7 +170,7 @@
   });
 
   function hydrateDashboardFromCache() {
-    ["home", "about", "rooms", "facilities"].forEach((pageKey) => {
+    ["home", "about", "rooms", "facilities", "gallery"].forEach((pageKey) => {
       if (pagesState[pageKey]) return;
       const cached = readSiteCmsCache(pageKey);
       if (cached?.content) {
@@ -202,6 +203,7 @@
         loadPageData("about", true),
         loadPageData("rooms", true),
         loadPageData("facilities", true),
+        loadPageData("gallery", true),
         checkSystemHealth(),
       ]);
       if (session?.theme) applyAdminTheme(session.theme);
@@ -247,6 +249,7 @@
       loadPageData("about", true),
       loadPageData("rooms", true),
       loadPageData("facilities", true),
+      loadPageData("gallery", true),
       checkSystemHealth(),
     ]);
   }
@@ -372,7 +375,6 @@
   // 3. NAVIGATION, MOBILE DRAWER & SECTION SEARCH
   // ==========================================================================
   const UPCOMING_LABELS = {
-    gallery: "Gallery Management",
     contact: "Contact & Inquiries Management",
   };
 
@@ -398,6 +400,8 @@
       $("#view-rooms").hidden = false;
     } else if (navKey === "facilities") {
       $("#view-facilities").hidden = false;
+    } else if (navKey === "gallery") {
+      $("#view-gallery").hidden = false;
     } else if (navKey === "settings") {
       $("#view-settings").hidden = false;
     } else {
@@ -425,7 +429,7 @@
   $("#sectionSearch")?.addEventListener("input", (e) => {
     const query = e.target.value.trim().toLowerCase();
     const targetPage =
-      ["about", "rooms", "facilities"].includes(activeNavView) ? activeNavView : "home";
+      ["about", "rooms", "facilities", "gallery"].includes(activeNavView) ? activeNavView : "home";
     if (query) {
       if (targetPage === "home" && activeNavView !== "home") switchView("home");
       sectionFilterByPage[targetPage] = "all";
@@ -547,6 +551,13 @@
       saveAllBtn: () => $("#saveAllFacilitiesBtn"),
       label: "Facilities",
       buildSections: buildFacilitiesSections,
+    },
+    gallery: {
+      container: () => $("#gallerySectionsContainer"),
+      pills: () => $("#gallerySectionPills"),
+      saveAllBtn: () => $("#saveAllGalleryBtn"),
+      label: "Gallery",
+      buildSections: buildGallerySections,
     },
   };
 
@@ -692,6 +703,17 @@
           if (!chip.key && chip.title) chip.key = slugify(chip.title);
         });
       }
+    } else if (pageKey === "gallery") {
+      if (!fromTextToArray) {
+        if (data.hero) data.hero.pointsText = (data.hero.points || []).join(", ");
+      } else {
+        if (data.hero && typeof data.hero.pointsText === "string") {
+          data.hero.points = data.hero.pointsText.split(",").map((s) => s.trim()).filter(Boolean);
+        }
+        (data.gallerySection?.categories || []).forEach((cat) => {
+          if (!cat.key && cat.label) cat.key = slugify(cat.label);
+        });
+      }
     }
   }
 
@@ -803,6 +825,18 @@
     return `<div class="field-group ${full ? "full" : ""}">
       <label>${esc(label)}</label>
       <input type="text" data-bind="${esc(path)}" value="${esc(getAt(pageKey, path) ?? "")}" placeholder="${esc(placeholder)}">
+    </div>`;
+  }
+
+  function selectField(pageKey, label, path, options, full = false) {
+    const cur = String(getAt(pageKey, path) ?? "");
+    const hasCur = options.some((opt) => String(opt.value) === cur);
+    const list = hasCur || !cur ? options : [...options, { value: cur, label: cur }];
+    return `<div class="field-group ${full ? "full" : ""}">
+      <label>${esc(label)}</label>
+      <select data-bind="${esc(path)}">
+        ${list.map((opt) => `<option value="${esc(opt.value)}" ${String(opt.value) === cur ? "selected" : ""}>${esc(opt.label)}</option>`).join("")}
+      </select>
     </div>`;
   }
 
@@ -975,6 +1009,8 @@
     facilityPhotoCard: () => ({ image: "images/PG Exterior.png", title: "New Facility", description: "Describe this facility." }),
     serviceCard: () => ({ icon: "fa-solid fa-star", title: "New Service Standard", description: "Describe this hygiene or service promise." }),
     comfortChip: () => ({ key: "amenity-" + Date.now(), title: "New Amenity", description: "Describe how this supports daily resident stay." }),
+    galleryCat: () => ({ key: "cat-" + Date.now(), label: "New Category" }),
+    galleryItem: () => ({ category: "exterior", caption: "New PG Photo", src: "images/PG Exterior.png", alt: "The Elite Stay PG & Hostel" }),
   };
 
   // Wire shared events for any configured page (Home, About, Rooms, etc.)
@@ -1018,6 +1054,12 @@
       if (e.target.dataset.bindBool) {
         const target = targetOf(e.target);
         setAt(target, e.target.dataset.bindBool, e.target.value === "true");
+        return;
+      }
+      if (e.target.dataset.bind) {
+        const target = targetOf(e.target);
+        setAt(target, e.target.dataset.bind, e.target.value);
+        syncDerivedTextFields(target, true);
         return;
       }
 
@@ -2092,10 +2134,123 @@
     ];
   }
 
+  // ==========================================================================
+  // 6E. GALLERY PAGE SECTIONS
+  // ==========================================================================
+  function buildGallerySections(data) {
+    const p = "gallery";
+    const cats = (data.gallerySection?.categories || [])
+      .filter((c) => String(c.key || "").toLowerCase() !== "all")
+      .map((c) => ({ value: c.key, label: c.label }));
+    const catOptions = cats.length
+      ? cats
+      : [
+          { value: "exterior", label: "Exterior" },
+          { value: "rooms", label: "Rooms" },
+          { value: "facilities", label: "Facilities" },
+          { value: "food", label: "Food" },
+          { value: "residents", label: "Our Residents" },
+          { value: "common", label: "Common Areas" },
+          { value: "events", label: "Events" },
+        ];
+
+    return [
+      sectionWrapper(
+        p, 1, "hero", "Gallery Hero Banner",
+        "Gallery page ka top blue banner, buttons aur photo",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow Label", "hero.eyebrow")}
+          ${textField(p, "Heading Prefix", "hero.titlePrefix")}
+          ${textField(p, "Heading Highlight", "hero.titleHighlight")}
+          ${textField(p, "Image Alt Text", "hero.imageAlt")}
+          ${textareaField(p, "Hero Description", "hero.subtitle")}
+          ${textField(p, "Primary Button Text", "hero.primaryBtnText")}
+          ${textField(p, "Primary Button Link", "hero.primaryBtnUrl")}
+          ${textField(p, "Secondary Button Text", "hero.secondaryBtnText")}
+          ${textField(p, "Secondary Button Link", "hero.secondaryBtnUrl")}
+          ${textField(p, "Bottom Highlights (comma separated)", "hero.pointsText", true)}
+          ${imageUploadField(p, "Hero Right Photo", "hero.image", "hero")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 2, "gallerySection", "Photo Gallery & Category Filter Tabs",
+        "Sabhi categories aur gallery photos ko yahan se add, delete, reorder ya upload karein",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "gallerySection.eyebrow")}
+          ${textField(p, "Title", "gallerySection.title")}
+          ${textareaField(p, "Subtitle", "gallerySection.subtitle")}
+          ${textareaField(p, "Bottom Photo Note", "gallerySection.note")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Filter Category Tabs (${(data.gallerySection?.categories || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="gallerySection.categories" data-template="galleryCat">+ Add Category Tab</button>
+        </div>
+        <div class="items-list">
+          ${(data.gallerySection?.categories || []).map((cat, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Tab #${i + 1}: ${esc(cat.label)}</strong>${itemToolbar("gallerySection.categories", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Tab Button Label", `gallerySection.categories.${i}.label`)}
+              ${textField(p, "Category Key (slug e.g. exterior, rooms)", `gallerySection.categories.${i}.key`)}
+            </div>
+          </div>`).join("")}
+        </div>
+        <div class="sub-heading-row" style="margin-top:18px">
+          <h4>Gallery Photos (${(data.gallerySection?.items || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="gallerySection.items" data-template="galleryItem">+ Add Gallery Photo</button>
+        </div>
+        <div class="items-list">
+          ${(data.gallerySection?.items || []).map((it, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Photo #${i + 1}: ${esc(it.caption || it.alt)}</strong>${itemToolbar("gallerySection.items", i, arr.length)}</div>
+            <div class="form-2col">
+              ${selectField(p, "Category", `gallerySection.items.${i}.category`, catOptions)}
+              ${textField(p, "Photo Caption / Label", `gallerySection.items.${i}.caption`)}
+              ${textField(p, "Image Alt Text", `gallerySection.items.${i}.alt`, true)}
+              ${imageUploadField(p, "Gallery Photo", `gallerySection.items.${i}.src`, "gallery")}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 3, "residentsSection", "Life & Community Strip",
+        "Spaces to Connect and Grow section aur 3+ photos",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "residentsSection.eyebrow")}
+          ${textField(p, "Title", "residentsSection.title")}
+          ${textareaField(p, "Subtitle", "residentsSection.subtitle")}
+        </div>
+        <div class="sub-heading-row">
+          <h4>Community Photos (${(data.residentsSection?.images || []).length})</h4>
+          <button type="button" class="btn-outline-gold" data-add-item="residentsSection.images" data-template="photo">+ Add Photo</button>
+        </div>
+        <div class="items-list">
+          ${(data.residentsSection?.images || []).map((img, i, arr) => `<div class="item-card">
+            <div class="item-card-head"><strong>Photo #${i + 1}</strong>${itemToolbar("residentsSection.images", i, arr.length)}</div>
+            <div class="form-2col">
+              ${textField(p, "Photo Caption / Alt", `residentsSection.images.${i}.alt`, true)}
+              ${imageUploadField(p, "Image", `residentsSection.images.${i}.src`, "residents")}
+            </div>
+          </div>`).join("")}
+        </div>`,
+      ),
+      sectionWrapper(
+        p, 4, "ctaSection", "Bottom Call-to-Action Banner",
+        "Footer se pehle wala blue banner",
+        `<div class="form-2col">
+          ${textField(p, "Eyebrow", "ctaSection.eyebrow")}
+          ${textField(p, "Title", "ctaSection.title")}
+          ${textareaField(p, "Subtitle", "ctaSection.subtitle")}
+          ${textField(p, "Button Text", "ctaSection.buttonText")}
+          ${textField(p, "Button URL", "ctaSection.buttonUrl")}
+        </div>`,
+      ),
+    ];
+  }
+
   // Wire all active page editors and boot the app
   wirePageEditor("home");
   wirePageEditor("about");
   wirePageEditor("rooms");
   wirePageEditor("facilities");
+  wirePageEditor("gallery");
   initApp();
 })();

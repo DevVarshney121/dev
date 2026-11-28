@@ -398,7 +398,12 @@ if (propertyRoot) {
 const lightbox=document.querySelector("#lightbox");
 let lightboxItems=[],lightboxIndex=0;
 function showLightbox(index){if(!lightbox)return;lightboxItems=[...document.querySelectorAll("[data-lightbox]:not([hidden])")];lightboxIndex=(index+lightboxItems.length)%lightboxItems.length;const item=lightboxItems[lightboxIndex];const img=item.querySelector("img");lightbox.querySelector("img").src=img.src;lightbox.querySelector("img").alt=img.alt;lightbox.querySelector("[data-lightbox-caption]").textContent=item.dataset.caption||img.alt;lightbox.classList.add("show");}
-document.querySelectorAll("[data-lightbox]").forEach(item=>item.addEventListener("click",()=>{lightboxItems=[...document.querySelectorAll("[data-lightbox]:not([hidden])")];showLightbox(lightboxItems.indexOf(item));}));
+document.addEventListener("click", (event) => {
+  const item = event.target.closest("[data-lightbox]");
+  if (!item) return;
+  lightboxItems = [...document.querySelectorAll("[data-lightbox]:not([hidden])")];
+  showLightbox(lightboxItems.indexOf(item));
+});
 if(lightbox){lightbox.querySelectorAll("[data-lightbox-close]").forEach(b=>b.addEventListener("click",()=>lightbox.classList.remove("show")));lightbox.querySelector("[data-lightbox-prev]")?.addEventListener("click",()=>showLightbox(lightboxIndex-1));lightbox.querySelector("[data-lightbox-next]")?.addEventListener("click",()=>showLightbox(lightboxIndex+1));lightbox.addEventListener("click",e=>{if(e.target===lightbox)lightbox.classList.remove("show")});}
 document.addEventListener("keydown",e=>{if (e.key === "Escape") {
   lightbox?.classList.remove("show");

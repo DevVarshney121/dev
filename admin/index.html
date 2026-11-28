@@ -146,8 +146,8 @@
         <button type="button" class="nav-item" data-nav="facilities">
           <i class="fa-solid fa-utensils"></i><span>Facilities</span>
         </button>
-        <button type="button" class="nav-item upcoming" data-nav="gallery">
-          <i class="fa-solid fa-images"></i><span>Gallery</span><em class="soon-tag">Soon</em>
+        <button type="button" class="nav-item" data-nav="gallery">
+          <i class="fa-solid fa-images"></i><span>Gallery</span>
         </button>
         <button type="button" class="nav-item upcoming" data-nav="contact">
           <i class="fa-solid fa-envelope"></i><span>Contact</span><em class="soon-tag">Soon</em>
@@ -250,7 +250,7 @@
           <div class="panel-box">
             <div class="panel-title-row">
               <h3><i class="fa-solid fa-desktop"></i> Website Pages</h3>
-              <span class="phase-badge">Phase 4: Home, About, Rooms &amp; Facilities Active</span>
+              <span class="phase-badge">Phase 5: Home, About, Rooms, Facilities &amp; Gallery Active</span>
             </div>
 
             <div class="page-cards-grid">
@@ -290,13 +290,13 @@
                 <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
-              <button type="button" class="page-shortcut locked-card" data-jump="gallery">
+              <button type="button" class="page-shortcut active-card" data-jump="gallery">
                 <div class="ps-icon"><i class="fa-solid fa-images"></i></div>
                 <div class="ps-text">
                   <strong>Gallery Page</strong>
-                  <small>Will unlock after Home section is marked Done</small>
+                  <small>Hero, Filter Categories, Photo Grid, Life &amp; Community Strip &amp; CTA</small>
                 </div>
-                <span class="ps-lock"><i class="fa-solid fa-clock"></i></span>
+                <span class="ps-arrow"><i class="fa-solid fa-arrow-right"></i></span>
               </button>
 
               <button type="button" class="page-shortcut locked-card" data-jump="contact">
@@ -467,6 +467,34 @@
           </div>
 
           <div id="facilitiesSectionsContainer" class="sections-stack"></div>
+        </section>
+
+        <!-- VIEW B5: GALLERY PAGE MANAGEMENT -->
+        <section id="view-gallery" class="view-panel" hidden>
+          <div class="welcome-head">
+            <div>
+              <h2>Gallery Page Management</h2>
+              <p>Categories, gallery photos (Exterior, Rooms, Facilities, Food, Events), aur Life &amp; Community strip manage karein.</p>
+            </div>
+            <div class="head-actions">
+              <a href="/gallery.html" target="_blank" rel="noopener" class="btn-outline-gold">
+                <i class="fa-solid fa-eye"></i> Open Live Gallery
+              </a>
+              <button type="button" id="saveAllGalleryBtn" class="btn-gold">
+                <i class="fa-solid fa-floppy-disk"></i> Save All Changes
+              </button>
+            </div>
+          </div>
+
+          <div id="gallerySectionPills" class="section-pills">
+            <button type="button" class="pill-btn active" data-sec-filter="all">All Sections (4)</button>
+            <button type="button" class="pill-btn" data-sec-filter="hero">1. Hero Banner</button>
+            <button type="button" class="pill-btn" data-sec-filter="gallerySection">2. Photo Gallery</button>
+            <button type="button" class="pill-btn" data-sec-filter="residentsSection">3. Life &amp; Community</button>
+            <button type="button" class="pill-btn" data-sec-filter="ctaSection">4. Bottom CTA</button>
+          </div>
+
+          <div id="gallerySectionsContainer" class="sections-stack"></div>
         </section>
 
         <!-- VIEW C: UPCOMING PAGES PLACEHOLDER -->

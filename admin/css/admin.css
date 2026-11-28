@@ -963,10 +963,26 @@ html[data-theme="light-blue"] .page-shortcut.active-card {
 html[data-theme="light-blue"] .pill-btn {
   background: #ffffff;
   color: #334155;
+  border-color: #cbd5e1;
+}
+html[data-theme="light-blue"] .pill-btn:hover {
+  background: #eff6ff;
+  border-color: var(--gold);
+  color: var(--gold);
+}
+html[data-theme="light-blue"] .pill-btn.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #ffffff;
 }
 html[data-theme="light-blue"] .btn-sm {
   background: #ffffff;
   color: #1e293b;
+}
+html[data-theme="light-blue"] .btn-sm:hover {
+  background: #eff6ff;
+  border-color: var(--gold);
+  color: var(--gold);
 }
 html[data-theme="light-blue"] .btn-danger-sm {
   color: #b91c1c;
