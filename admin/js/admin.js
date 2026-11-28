@@ -64,6 +64,35 @@
     setTimeout(() => toast.remove(), 3500);
   }
 
+  function readSiteCmsCache(pageKey) {
+    try {
+      const raw = localStorage.getItem("elite_cms_cache_" + pageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeSiteCmsCache(pageKey, content, updatedAt) {
+    try {
+      if (content) {
+        localStorage.setItem(
+          "elite_cms_cache_" + pageKey,
+          JSON.stringify({ content, updatedAt: updatedAt || null }),
+        );
+      }
+    } catch {}
+  }
+
+  function setLoggedInHint(isLoggedIn) {
+    try {
+      if (isLoggedIn) localStorage.setItem("elite_admin_logged_in", "1");
+      else localStorage.removeItem("elite_admin_logged_in");
+    } catch {}
+  }
+
+  const lastServerJson = { home: "", about: "", rooms: "" };
+
   async function apiJson(url, options = {}) {
     const res = await fetch(url, {
       credentials: "same-origin",
@@ -75,6 +104,10 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.ok === false) {
+      if (res.status === 401 && !url.includes("action=login") && !url.includes("forgot-password")) {
+        setLoggedInHint(false);
+        if (authScreen && dashboardShell) showAuthScreen();
+      }
       throw new Error(data.error || `Request failed (${res.status})`);
     }
     return data;
@@ -134,14 +167,59 @@
     }
   });
 
+  function hydrateDashboardFromCache() {
+    ["home", "about", "rooms"].forEach((pageKey) => {
+      if (pagesState[pageKey]) return;
+      const cached = readSiteCmsCache(pageKey);
+      if (cached?.content) {
+        lastServerJson[pageKey] = JSON.stringify(cached.content);
+        pagesState[pageKey] = JSON.parse(lastServerJson[pageKey]);
+        if (pageKey === "home") updateOverviewStats(cached.updatedAt);
+        renderPageEditor(pageKey);
+      }
+    });
+  }
+
   async function initApp() {
     applyAdminTheme(localStorage.getItem("elite_admin_theme") || "dark-gold");
+    const hasPreauth = document.documentElement.classList.contains("admin-preauth");
+    let savedView = "overview";
+    try {
+      savedView = sessionStorage.getItem("elite_admin_active_tab") || "overview";
+    } catch {}
+
+    if (hasPreauth) {
+      authScreen.hidden = true;
+      dashboardShell.hidden = false;
+      document.documentElement.classList.remove("admin-preauth");
+      switchView(savedView);
+      hydrateDashboardFromCache();
+
+      const [session] = await Promise.all([
+        apiJson("/api/auth?action=session", { method: "GET" }).catch(() => null),
+        loadPageData("home", true),
+        loadPageData("about", true),
+        loadPageData("rooms", true),
+        checkSystemHealth(),
+      ]);
+      if (session?.theme) applyAdminTheme(session.theme);
+      if (session && session.ok && session.authenticated === false) {
+        setLoggedInHint(false);
+        showAuthScreen();
+      } else if (session?.authenticated) {
+        setLoggedInHint(true);
+      }
+      return;
+    }
+
     try {
       const session = await apiJson("/api/auth?action=session", { method: "GET" });
       if (session.theme) applyAdminTheme(session.theme);
       if (session.authenticated) {
-        await openDashboard();
+        setLoggedInHint(true);
+        await openDashboard(savedView);
       } else {
+        setLoggedInHint(false);
         showAuthScreen();
       }
     } catch {
@@ -150,17 +228,22 @@
   }
 
   function showAuthScreen() {
+    document.documentElement.classList.remove("admin-preauth");
     authScreen.hidden = false;
     dashboardShell.hidden = true;
   }
 
-  async function openDashboard() {
+  async function openDashboard(initialView = "overview") {
+    setLoggedInHint(true);
+    document.documentElement.classList.remove("admin-preauth");
     authScreen.hidden = true;
     dashboardShell.hidden = false;
+    switchView(initialView);
+    hydrateDashboardFromCache();
     await Promise.all([
-      loadPageData("home"),
-      loadPageData("about"),
-      loadPageData("rooms"),
+      loadPageData("home", true),
+      loadPageData("about", true),
+      loadPageData("rooms", true),
       checkSystemHealth(),
     ]);
   }
@@ -182,7 +265,10 @@
       });
       if (loginRes.theme) applyAdminTheme(loginRes.theme);
       $("#loginPassword").value = "";
-      await openDashboard();
+      try {
+        sessionStorage.setItem("elite_admin_active_tab", "overview");
+      } catch {}
+      await openDashboard("overview");
     } catch (err) {
       errEl.textContent = err.message;
       errEl.hidden = false;
@@ -213,6 +299,7 @@
         method: "POST",
         body: JSON.stringify({ dob, newPassword }),
       });
+      setLoggedInHint(false);
       forgotForm.reset();
       forgotForm.hidden = true;
       loginForm.hidden = false;
@@ -229,6 +316,10 @@
   });
 
   $("#logoutBtn")?.addEventListener("click", async () => {
+    setLoggedInHint(false);
+    try {
+      sessionStorage.removeItem("elite_admin_active_tab");
+    } catch {}
     await apiJson("/api/auth?action=logout", { method: "POST" }).catch(() => {});
     showAuthScreen();
     showToast("Logged out successfully.");
@@ -285,6 +376,9 @@
 
   function switchView(navKey) {
     activeNavView = navKey;
+    try {
+      sessionStorage.setItem("elite_admin_active_tab", navKey);
+    } catch {}
     $$(".nav-item").forEach((el) => el.classList.toggle("active", el.dataset.nav === navKey));
     $$(".mb-item").forEach((el) => el.classList.toggle("active", el.dataset.nav === navKey));
 
@@ -445,14 +539,22 @@
     },
   };
 
-  async function loadPageData(pageKey) {
+  async function loadPageData(pageKey, skipIfUnchanged = false) {
     try {
       const res = await apiJson(`/api/page?key=${encodeURIComponent(pageKey)}`, { method: "GET" });
-      pagesState[pageKey] = res.content;
+      const freshStr = JSON.stringify(res.content || {});
+      writeSiteCmsCache(pageKey, res.content, res.updatedAt);
       if (pageKey === "home") updateOverviewStats(res.updatedAt);
+      if (skipIfUnchanged && lastServerJson[pageKey] === freshStr && pagesState[pageKey]) {
+        return;
+      }
+      lastServerJson[pageKey] = freshStr;
+      pagesState[pageKey] = res.content;
       renderPageEditor(pageKey);
     } catch (err) {
-      showToast(`Failed to load ${pageKey} content: ${err.message}`, "error");
+      if (!pagesState[pageKey]) {
+        showToast(`Failed to load ${pageKey} content: ${err.message}`, "error");
+      }
     }
   }
 
@@ -606,7 +708,9 @@
           sectionData: pagesState[pageKey][sectionKey],
         }),
       });
+      lastServerJson[pageKey] = JSON.stringify(res.content || {});
       pagesState[pageKey] = res.content;
+      writeSiteCmsCache(pageKey, res.content, res.updatedAt);
       if (pageKey === "home") {
         updateOverviewStats(res.updatedAt);
         if (sectionKey === "roomsSection") {
@@ -641,7 +745,9 @@
         method: "POST",
         body: JSON.stringify({ content: pagesState[pageKey] }),
       });
+      lastServerJson[pageKey] = JSON.stringify(res.content || {});
       pagesState[pageKey] = res.content;
+      writeSiteCmsCache(pageKey, res.content, res.updatedAt);
       if (pageKey === "rooms" && pagesState.home?.roomsSection) {
         const homeRes = await apiJson(`/api/page?key=home`, {
           method: "POST",
@@ -650,7 +756,9 @@
             sectionData: pagesState.home.roomsSection,
           }),
         });
+        lastServerJson.home = JSON.stringify(homeRes.content || {});
         pagesState.home = homeRes.content;
+        writeSiteCmsCache("home", homeRes.content, homeRes.updatedAt);
         updateOverviewStats(homeRes.updatedAt);
         renderPageEditor("home");
         if (pagesState.about) renderPageEditor("about");

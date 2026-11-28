@@ -21,19 +21,45 @@ href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
       html.cms-hydrating body.page-home > .stats-wrap {
         opacity: 0;
       }
-      body.page-home > section,
-      body.page-home > .stats-wrap {
-        transition: opacity 0.14s ease;
-      }
     </style>
     <script>
-      document.documentElement.classList.add("cms-hydrating");
-      window.__homeCmsFetch = fetch("/api/home?_t=" + Date.now(), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .catch(function () { return null; });
-      setTimeout(function () {
-        document.documentElement.classList.remove("cms-hydrating");
-      }, 2500);
+      (function () {
+        var isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+        var SB_URL = "https://jcsmsvccjfsjsnvwiffy.supabase.co/rest/v1/cms_pages";
+        var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impjc21zdmNjamZzanNudndpZmZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTcyNzksImV4cCI6MjExMTI5MzI3OX0.FTaoH8OjXkBLHrU_mcPGHlTRg1Kwm9JI4RZxyU2WE7M";
+        var hasCache = false;
+        try { hasCache = Boolean(localStorage.getItem("elite_cms_cache_home")); } catch (e) {}
+        document.documentElement.classList.add("cms-hydrating");
+        window.__cmsFetchPage = function (pageKey, apiFallback) {
+          if (!isLocal) {
+            return fetch(SB_URL + "?page_key=eq." + encodeURIComponent(pageKey) + "&select=content,updated_at", {
+              headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY },
+              cache: "no-store"
+            })
+              .then(function (r) { return r.ok ? r.json() : null; })
+              .then(function (rows) {
+                if (Array.isArray(rows) && rows[0] && rows[0].content) {
+                  return { ok: true, content: rows[0].content, updatedAt: rows[0].updated_at };
+                }
+                return null;
+              })
+              .catch(function () { return null; })
+              .then(function (res) {
+                if (res) return res;
+                return fetch(apiFallback + (apiFallback.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now(), { cache: "no-store" })
+                  .then(function (r) { return r.ok ? r.json() : null; })
+                  .catch(function () { return null; });
+              });
+          }
+          return fetch(apiFallback + (apiFallback.indexOf("?") >= 0 ? "&" : "?") + "_t=" + Date.now(), { cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+        };
+        window.__homeCmsFetch = window.__cmsFetchPage("home", "/api/home");
+        setTimeout(function () {
+          document.documentElement.classList.remove("cms-hydrating");
+        }, hasCache ? 400 : 1200);
+      })();
     </script>
 </head>
 

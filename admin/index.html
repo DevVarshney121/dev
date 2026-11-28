@@ -5,12 +5,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Admin Dashboard | The Elite Stay PG &amp; Hostel</title>
+  <style>
+    html.admin-preauth #authScreen { display: none !important; }
+    html.admin-preauth #dashboardShell { display: flex !important; }
+  </style>
   <script>
     (function () {
-      var saved = localStorage.getItem("elite_admin_theme");
-      if (saved === "light-blue" || saved === "dark-gold") {
-        document.documentElement.setAttribute("data-theme", saved);
-      }
+      try {
+        var saved = localStorage.getItem("elite_admin_theme");
+        if (saved === "light-blue" || saved === "dark-gold") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+        if (localStorage.getItem("elite_admin_logged_in") === "1") {
+          document.documentElement.classList.add("admin-preauth");
+        }
+      } catch (e) {}
     })();
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">

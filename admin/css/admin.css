@@ -35,6 +35,8 @@ body {
 }
 
 [hidden] { display: none !important; }
+html.admin-preauth #authScreen { display: none !important; }
+html.admin-preauth #dashboardShell { display: flex !important; }
 
 /* ---------------------------------------------------------------------------
  * 1. LOGIN & FORGOT PASSWORD SCREEN

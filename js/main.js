@@ -200,8 +200,174 @@ if (propertyRoot) {
       "1-seater-room": "images/single sharing private room 1.png"
     };
 
-    let cmsContent = null;
-    let roomsCmsContent = null;
+    const readCmsCache = key => {
+      try {
+        const raw = localStorage.getItem("elite_cms_cache_" + key);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    };
+    const writeCmsCache = (key, payload) => {
+      try {
+        if (payload && payload.content) {
+          localStorage.setItem(
+            "elite_cms_cache_" + key,
+            JSON.stringify({ content: payload.content, updatedAt: payload.updatedAt || null }),
+          );
+        }
+      } catch {}
+    };
+
+    const slugifyTitle = t => String(t || "").toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+
+    function renderProperty(cmsContent, roomsCmsContent) {
+      const cmsCards = Array.isArray(cmsContent?.roomsSection?.cards) ? cmsContent.roomsSection.cards : [];
+      const cmsRoom = cmsCards.find(c => (c.slug || slugifyTitle(c.title)) === requested);
+      const detailCards = Array.isArray(roomsCmsContent?.roomDetailsSection?.rooms) ? roomsCmsContent.roomDetailsSection.rooms : [];
+      const cmsDetail = detailCards.find(d => (d.slug || slugifyTitle(d.name)) === requested);
+
+      const baseRoom = roomBySlug[requested] || roomBySlug["4-seater-room"];
+      const room = {
+        name: cmsRoom?.title || cmsDetail?.name || baseRoom.name,
+        price: cmsRoom && cmsRoom.price !== undefined ? cmsRoom.price : baseRoom.price,
+        priceUnit: cmsRoom?.priceUnit || "/ month",
+        type: cmsDetail?.type || (cmsRoom?.filterKey ? (cmsRoom.filterKey === "1" ? "Private room (1 Seater)" : `Shared room (${cmsRoom.filterKey} Seater)`) : baseRoom.type),
+        furnishing: cmsDetail?.furnishing || baseRoom.furnishing,
+        cooling: cmsDetail?.cooling || "AC",
+        washroom: cmsDetail?.washroom || "Attached Washroom",
+        preference: cmsDetail?.preference || baseRoom.preference,
+        description: cmsDetail?.description || baseRoom.description,
+        videoUrl: cmsDetail?.videoUrl !== undefined ? cmsDetail.videoUrl : (ROOM_VIDEOS[baseRoom.name] || "")
+      };
+
+      // Gallery images: updated cover image sabse pehle + extra detail photos bhi intact rahein
+      const gallery = propertyRoot.querySelector("[data-property-gallery]");
+      let images = ROOM_MEDIA[room.name] || ROOM_MEDIA["4 Seater Room"] || [];
+      if (cmsRoom) {
+        const mainImg = String(cmsRoom.image || "").trim();
+        const extras = Array.isArray(cmsRoom.extraImages)
+          ? cmsRoom.extraImages.map(s => String(s || "").trim()).filter(Boolean)
+          : [];
+        const merged = [mainImg, ...extras].filter(Boolean);
+        images = Array.from(new Set(merged));
+      }
+      if (gallery) {
+        gallery.innerHTML = images.length
+          ? images.map((src,i)=>`<img src="${src}" alt="${room.name} - image ${i+1}" loading="lazy">`).join("")
+          : `<p class="muted" style="padding:20px">No image set for this room.</p>`;
+      }
+
+      propertyRoot.querySelector("[data-property-title]").textContent = room.name;
+      const priceEl = propertyRoot.querySelector("[data-property-price]");
+      if (priceEl) {
+        const hasPrice = Boolean(String(room.price || "").trim());
+        priceEl.innerHTML = hasPrice
+          ? `${room.price}<small> ${room.priceUnit || "/ month"}</small>`
+          : "";
+        priceEl.hidden = !hasPrice;
+        priceEl.style.display = hasPrice ? "" : "none";
+      }
+      propertyRoot.querySelector("[data-property-type]").textContent = room.type;
+      propertyRoot.querySelector("[data-property-furnishing]").textContent = room.furnishing;
+      propertyRoot.querySelector("[data-property-preference]").textContent = room.preference;
+      propertyRoot.querySelector("[data-property-description]").textContent = room.description;
+      propertyRoot.querySelectorAll(".property-meta > div").forEach(row => {
+        const label = row.querySelector("strong")?.textContent?.trim();
+        const valEl = row.querySelector("span");
+        if (label === "Cooling" && valEl) valEl.textContent = room.cooling;
+        if (label === "Washroom" && valEl) valEl.textContent = room.washroom;
+      });
+
+      const amenitiesWrap = propertyRoot.querySelector(".property-amenities");
+      const liveAmenities = roomsCmsContent?.roomDetailsSection?.amenities;
+      if (amenitiesWrap && Array.isArray(liveAmenities)) {
+        amenitiesWrap.innerHTML = liveAmenities.map(a => `<div>${a}</div>`).join("");
+      }
+
+      const breakdown = propertyRoot.querySelector("[data-property-breakdown]");
+      if (breakdown) breakdown.innerHTML = commonBreakdown.map(card=>`<article class="property-breakdown-card"><div class="property-breakdown-icon">${card.icon}</div><h3>${card.title}</h3><ul>${card.items.map(item=>`<li>${item}</li>`).join("")}</ul></article>`).join("");
+      const breakdownTitle = propertyRoot.querySelector("[data-property-breakdown-title]");
+      if (breakdownTitle) breakdownTitle.textContent = `What’s Inside Your ${room.name}`;
+      propertyRoot.querySelector("[data-property-overview-title]").textContent = `Comfortable Living at The Elite Stay PG & Hostel`;
+      propertyRoot.querySelector("[data-property-overview-intro]").textContent = `Explore this complete ${room.name.toLowerCase()} accommodation in Beta 1, Greater Noida. Confirm current availability, deposit, food and other charges with management before booking.`;
+      const overviewCopy = propertyRoot.querySelector("[data-property-overview-copy]");
+      if (overviewCopy) overviewCopy.innerHTML = `<p><strong>Room Space & Comfort:</strong> The ${room.name.toLowerCase()} is designed for students and working professionals who want a clean, comfortable and well-managed stay. Residents get an individual bed, comfortable mattress, pillow and fresh bedsheet, with a choice of <strong>Balcony</strong> or <strong>Non-Balcony</strong> preference depending on availability.</p><p><strong>Furniture, Study Setup & Personal Almirah:</strong> Every resident gets personal storage with an individual lock, along with a dedicated <strong>study table and chair</strong> for study, assignments or work-from-home use.</p><p><strong>AC, Geyser & Attached Washroom:</strong> The room is equipped with <strong>AC</strong> for comfortable living. Every room has an <strong>Attached Washroom</strong> and access to a 24×7 geyser for hot water, along with regular housekeeping and continuous water supply.</p><p><strong>Homey Meals, High-Speed Wi-Fi & 24×7 Security:</strong> The stay includes high-speed Wi-Fi, nutritious <strong>3-time meals</strong>, RO drinking water, 24×7 power backup, daily housekeeping and CCTV/security support.</p>`;
+      const videoWrap = propertyRoot.querySelector("[data-property-video]");
+      const videoTitle = propertyRoot.querySelector("[data-property-video-title]");
+      const videoSrc = String(room.videoUrl || "").trim();
+      if (videoTitle) videoTitle.textContent = `${room.name} Video`;
+      if (videoWrap) {
+        videoWrap.innerHTML = videoSrc
+          ? `<video controls playsinline preload="metadata" poster="${images[0] || ""}"><source src="${videoSrc}" type="video/mp4">Your browser does not support the video tag.</video>`
+          : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${room.name} Video</strong><small>Admin Dashboard → Rooms → Details &amp; Videos me jaakar is room ka video upload ya link add karein.</small></div>`;
+      }
+
+      propertyRoot.querySelectorAll("[data-property-book]").forEach(btn => {
+        btn.onclick = () => openRoomEnquiry(room.name, room.price);
+      });
+
+      const otherRoomsWrap = propertyRoot.querySelector("[data-other-rooms]");
+      if (otherRoomsWrap) {
+        const otherList = cmsCards.length
+          ? cmsCards
+              .filter(c => (c.slug || slugifyTitle(c.title)) !== requested)
+              .map(c => ({
+                name: c.title,
+                price: c.price || "",
+                priceUnit: c.priceUnit || "/ month",
+                image: c.image || "",
+                slug: c.slug || slugifyTitle(c.title)
+              }))
+          : Object.keys(roomBySlug)
+              .filter(k => k !== requested)
+              .map(k => ({
+                name: roomBySlug[k].name,
+                price: roomBySlug[k].price,
+                priceUnit: "/ month",
+                image: (ROOM_MEDIA[roomBySlug[k].name] || ROOM_MEDIA["4 Seater Room"])[0],
+                slug: k
+              }));
+
+        otherRoomsWrap.innerHTML = otherList.map(item => `<article class="property-other-room-card">
+            ${item.image ? `<div class="property-other-room-image"><img src="${item.image}" alt="${item.name}" loading="lazy"></div>` : ""}
+            <div class="property-other-room-body">
+              <span class="eyebrow">ROOM OPTION</span>
+              <h3>${item.name}</h3>
+              ${item.price ? `<div class="property-other-room-price">${item.price}<small> ${item.priceUnit}</small></div>` : ""}
+              <p>Fully furnished • AC • Attached Washroom</p>
+              <div class="property-other-room-actions">
+                <button class="btn" type="button" data-other-room-enquiry data-room-name="${item.name}" data-room-price="${item.price}">Enquiry</button>
+                <a class="btn btn-outline" href="property.html?room=${encodeURIComponent(item.slug)}">View Details →</a>
+              </div>
+            </div>
+          </article>`).join("");
+        otherRoomsWrap.querySelectorAll("[data-other-room-enquiry]").forEach(btn => {
+          btn.addEventListener("click", () => openRoomEnquiry(btn.dataset.roomName, btn.dataset.roomPrice));
+        });
+      }
+
+      if (cmsContent?.findUsSection?.lat && cmsContent?.findUsSection?.lng) {
+        const { lat, lng } = cmsContent.findUsSection;
+        const mapEl = propertyRoot.querySelector("iframe[data-map]");
+        if (mapEl) mapEl.src = `https://maps.google.com/maps?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&z=17&output=embed`;
+        const mapBtn = propertyRoot.querySelector(".property-map");
+        if (mapBtn) mapBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`;
+      }
+    }
+
+    const cachedHome = readCmsCache("home");
+    const cachedRooms = readCmsCache("rooms");
+    const cachedHomeStr = cachedHome?.content ? JSON.stringify(cachedHome.content) : "";
+    const cachedRoomsStr = cachedRooms?.content ? JSON.stringify(cachedRooms.content) : "";
+    let rendered = false;
+
+    if (cachedHome?.content && cachedRooms?.content) {
+      renderProperty(cachedHome.content, cachedRooms.content);
+      rendered = true;
+      document.documentElement.classList.remove("cms-hydrating");
+    }
+
     try {
       const [homeJson, roomsJson] = await Promise.all([
         window.__homeCmsFetch
@@ -211,146 +377,21 @@ if (propertyRoot) {
           ? window.__roomsCmsFetch
           : fetch(`/api/page?key=rooms&_t=${Date.now()}`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)),
       ]);
-      if (homeJson && homeJson.ok && homeJson.content) cmsContent = homeJson.content;
-      if (roomsJson && roomsJson.ok && roomsJson.content) roomsCmsContent = roomsJson.content;
-    } catch {}
+      const freshHome = homeJson?.ok && homeJson.content ? homeJson.content : cachedHome?.content || null;
+      const freshRooms = roomsJson?.ok && roomsJson.content ? roomsJson.content : cachedRooms?.content || null;
+      if (homeJson?.ok && homeJson.content) writeCmsCache("home", homeJson);
+      if (roomsJson?.ok && roomsJson.content) writeCmsCache("rooms", roomsJson);
 
-    const cmsCards = Array.isArray(cmsContent?.roomsSection?.cards) ? cmsContent.roomsSection.cards : [];
-    const slugifyTitle = t => String(t || "").toLowerCase().trim().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-    const cmsRoom = cmsCards.find(c => (c.slug || slugifyTitle(c.title)) === requested);
-    const detailCards = Array.isArray(roomsCmsContent?.roomDetailsSection?.rooms) ? roomsCmsContent.roomDetailsSection.rooms : [];
-    const cmsDetail = detailCards.find(d => (d.slug || slugifyTitle(d.name)) === requested);
-
-    const baseRoom = roomBySlug[requested] || roomBySlug["4-seater-room"];
-    const room = {
-      name: cmsRoom?.title || cmsDetail?.name || baseRoom.name,
-      price: cmsRoom && cmsRoom.price !== undefined ? cmsRoom.price : baseRoom.price,
-      priceUnit: cmsRoom?.priceUnit || "/ month",
-      type: cmsDetail?.type || (cmsRoom?.filterKey ? (cmsRoom.filterKey === "1" ? "Private room (1 Seater)" : `Shared room (${cmsRoom.filterKey} Seater)`) : baseRoom.type),
-      furnishing: cmsDetail?.furnishing || baseRoom.furnishing,
-      cooling: cmsDetail?.cooling || "AC",
-      washroom: cmsDetail?.washroom || "Attached Washroom",
-      preference: cmsDetail?.preference || baseRoom.preference,
-      description: cmsDetail?.description || baseRoom.description,
-      videoUrl: cmsDetail?.videoUrl !== undefined ? cmsDetail.videoUrl : (ROOM_VIDEOS[baseRoom.name] || "")
-    };
-
-    // Gallery images: updated cover image sabse pehle + extra detail photos bhi intact rahein
-    const gallery = propertyRoot.querySelector("[data-property-gallery]");
-    let images = ROOM_MEDIA[room.name] || ROOM_MEDIA["4 Seater Room"] || [];
-    if (cmsRoom) {
-      const mainImg = String(cmsRoom.image || "").trim();
-      const extras = Array.isArray(cmsRoom.extraImages)
-        ? cmsRoom.extraImages.map(s => String(s || "").trim()).filter(Boolean)
-        : [];
-      const merged = [mainImg, ...extras].filter(Boolean);
-      images = Array.from(new Set(merged));
+      const freshHomeStr = freshHome ? JSON.stringify(freshHome) : "";
+      const freshRoomsStr = freshRooms ? JSON.stringify(freshRooms) : "";
+      if (!rendered || freshHomeStr !== cachedHomeStr || freshRoomsStr !== cachedRoomsStr) {
+        renderProperty(freshHome, freshRooms);
+      }
+    } catch {
+      if (!rendered) renderProperty(cachedHome?.content || null, cachedRooms?.content || null);
+    } finally {
+      document.documentElement.classList.remove("cms-hydrating");
     }
-    if (gallery) {
-      gallery.innerHTML = images.length
-        ? images.map((src,i)=>`<img src="${src}" alt="${room.name} - image ${i+1}" loading="lazy">`).join("")
-        : `<p class="muted" style="padding:20px">No image set for this room.</p>`;
-    }
-
-    propertyRoot.querySelector("[data-property-title]").textContent = room.name;
-    const priceEl = propertyRoot.querySelector("[data-property-price]");
-    if (priceEl) {
-      const hasPrice = Boolean(String(room.price || "").trim());
-      priceEl.innerHTML = hasPrice
-        ? `${room.price}<small> ${room.priceUnit || "/ month"}</small>`
-        : "";
-      priceEl.hidden = !hasPrice;
-      priceEl.style.display = hasPrice ? "" : "none";
-    }
-    propertyRoot.querySelector("[data-property-type]").textContent = room.type;
-    propertyRoot.querySelector("[data-property-furnishing]").textContent = room.furnishing;
-    propertyRoot.querySelector("[data-property-preference]").textContent = room.preference;
-    propertyRoot.querySelector("[data-property-description]").textContent = room.description;
-    propertyRoot.querySelectorAll(".property-meta > div").forEach(row => {
-      const label = row.querySelector("strong")?.textContent?.trim();
-      const valEl = row.querySelector("span");
-      if (label === "Cooling" && valEl) valEl.textContent = room.cooling;
-      if (label === "Washroom" && valEl) valEl.textContent = room.washroom;
-    });
-
-    const amenitiesWrap = propertyRoot.querySelector(".property-amenities");
-    const liveAmenities = roomsCmsContent?.roomDetailsSection?.amenities;
-    if (amenitiesWrap && Array.isArray(liveAmenities)) {
-      amenitiesWrap.innerHTML = liveAmenities.map(a => `<div>${a}</div>`).join("");
-    }
-
-    const breakdown = propertyRoot.querySelector("[data-property-breakdown]");
-    if (breakdown) breakdown.innerHTML = commonBreakdown.map(card=>`<article class="property-breakdown-card"><div class="property-breakdown-icon">${card.icon}</div><h3>${card.title}</h3><ul>${card.items.map(item=>`<li>${item}</li>`).join("")}</ul></article>`).join("");
-    const breakdownTitle = propertyRoot.querySelector("[data-property-breakdown-title]");
-    if (breakdownTitle) breakdownTitle.textContent = `What’s Inside Your ${room.name}`;
-    propertyRoot.querySelector("[data-property-overview-title]").textContent = `Comfortable Living at The Elite Stay PG & Hostel`;
-    propertyRoot.querySelector("[data-property-overview-intro]").textContent = `Explore this complete ${room.name.toLowerCase()} accommodation in Beta 1, Greater Noida. Confirm current availability, deposit, food and other charges with management before booking.`;
-    const overviewCopy = propertyRoot.querySelector("[data-property-overview-copy]");
-    if (overviewCopy) overviewCopy.innerHTML = `<p><strong>Room Space & Comfort:</strong> The ${room.name.toLowerCase()} is designed for students and working professionals who want a clean, comfortable and well-managed stay. Residents get an individual bed, comfortable mattress, pillow and fresh bedsheet, with a choice of <strong>Balcony</strong> or <strong>Non-Balcony</strong> preference depending on availability.</p><p><strong>Furniture, Study Setup & Personal Almirah:</strong> Every resident gets personal storage with an individual lock, along with a dedicated <strong>study table and chair</strong> for study, assignments or work-from-home use.</p><p><strong>AC, Geyser & Attached Washroom:</strong> The room is equipped with <strong>AC</strong> for comfortable living. Every room has an <strong>Attached Washroom</strong> and access to a 24×7 geyser for hot water, along with regular housekeeping and continuous water supply.</p><p><strong>Homey Meals, High-Speed Wi-Fi & 24×7 Security:</strong> The stay includes high-speed Wi-Fi, nutritious <strong>3-time meals</strong>, RO drinking water, 24×7 power backup, daily housekeeping and CCTV/security support.</p>`;
-
-    const videoWrap = propertyRoot.querySelector("[data-property-video]");
-    const videoTitle = propertyRoot.querySelector("[data-property-video-title]");
-    const videoSrc = String(room.videoUrl || "").trim();
-    if (videoTitle) videoTitle.textContent = `${room.name} Video`;
-    if (videoWrap) {
-      videoWrap.innerHTML = videoSrc
-        ? `<video controls playsinline preload="metadata" poster="${images[0] || ""}"><source src="${videoSrc}" type="video/mp4">Your browser does not support the video tag.</video>`
-        : `<div class="property-video-placeholder"><span class="property-video-play">▶</span><strong>${room.name} Video</strong><small>Admin Dashboard → Rooms → Details &amp; Videos me jaakar is room ka video upload ya link add karein.</small></div>`;
-    }
-
-    propertyRoot.querySelectorAll("[data-property-book]").forEach(btn=>btn.addEventListener("click",()=>{
-      openRoomEnquiry(room.name, room.price);
-    }));
-
-    const otherRoomsWrap = propertyRoot.querySelector("[data-other-rooms]");
-    if (otherRoomsWrap) {
-      const otherList = cmsCards.length
-        ? cmsCards
-            .filter(c => (c.slug || slugifyTitle(c.title)) !== requested)
-            .map(c => ({
-              name: c.title,
-              price: c.price || "",
-              priceUnit: c.priceUnit || "/ month",
-              image: c.image || "",
-              slug: c.slug || slugifyTitle(c.title)
-            }))
-        : Object.keys(roomBySlug)
-            .filter(k => k !== requested)
-            .map(k => ({
-              name: roomBySlug[k].name,
-              price: roomBySlug[k].price,
-              priceUnit: "/ month",
-              image: (ROOM_MEDIA[roomBySlug[k].name] || ROOM_MEDIA["4 Seater Room"])[0],
-              slug: k
-            }));
-
-      otherRoomsWrap.innerHTML = otherList.map(item => `<article class="property-other-room-card">
-          ${item.image ? `<div class="property-other-room-image"><img src="${item.image}" alt="${item.name}" loading="lazy"></div>` : ""}
-          <div class="property-other-room-body">
-            <span class="eyebrow">ROOM OPTION</span>
-            <h3>${item.name}</h3>
-            ${item.price ? `<div class="property-other-room-price">${item.price}<small> ${item.priceUnit}</small></div>` : ""}
-            <p>Fully furnished • AC • Attached Washroom</p>
-            <div class="property-other-room-actions">
-              <button class="btn" type="button" data-other-room-enquiry data-room-name="${item.name}" data-room-price="${item.price}">Enquiry</button>
-              <a class="btn btn-outline" href="property.html?room=${encodeURIComponent(item.slug)}">View Details →</a>
-            </div>
-          </div>
-        </article>`).join("");
-      otherRoomsWrap.querySelectorAll("[data-other-room-enquiry]").forEach(btn => {
-        btn.addEventListener("click", () => openRoomEnquiry(btn.dataset.roomName, btn.dataset.roomPrice));
-      });
-    }
-
-    if (cmsContent?.findUsSection?.lat && cmsContent?.findUsSection?.lng) {
-      const { lat, lng } = cmsContent.findUsSection;
-      const mapEl = propertyRoot.querySelector("iframe[data-map]");
-      if (mapEl) mapEl.src = `https://maps.google.com/maps?q=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&z=17&output=embed`;
-      const mapBtn = propertyRoot.querySelector(".property-map");
-      if (mapBtn) mapBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`;
-    }
-
-    document.documentElement.classList.remove("cms-hydrating");
   })();
 }
 

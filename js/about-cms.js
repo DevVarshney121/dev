@@ -337,7 +337,37 @@
     }
   }
 
+  function readPageCache(key) {
+    try {
+      const raw = localStorage.getItem("elite_cms_cache_" + key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writePageCache(key, payload) {
+    try {
+      if (payload && payload.content) {
+        localStorage.setItem(
+          "elite_cms_cache_" + key,
+          JSON.stringify({ content: payload.content, updatedAt: payload.updatedAt || null }),
+        );
+      }
+    } catch {}
+  }
+
   async function loadLiveAbout() {
+    const cachedAbout = readPageCache("about");
+    const cachedHome = readPageCache("home");
+    const cachedAboutStr = cachedAbout?.content ? JSON.stringify(cachedAbout.content) : "";
+    if (cachedAbout?.content) {
+      applyAboutContent(cachedAbout.content);
+      if (cachedHome?.content) {
+        document.documentElement.classList.remove("cms-hydrating");
+      }
+    }
+
     try {
       // Wait for both About data and Home room-cards data so page reveals cleanly in one frame
       const [aboutJson] = await Promise.all([
@@ -349,10 +379,13 @@
         window.__homeCmsFetch || Promise.resolve(null),
       ]);
       if (aboutJson && aboutJson.ok && aboutJson.content) {
-        applyAboutContent(aboutJson.content);
+        writePageCache("about", aboutJson);
+        if (JSON.stringify(aboutJson.content) !== cachedAboutStr) {
+          applyAboutContent(aboutJson.content);
+        }
       }
     } catch {
-      // Fallback keeps static HTML
+      // Fallback keeps cached or static HTML
     } finally {
       document.documentElement.classList.remove("cms-hydrating");
     }

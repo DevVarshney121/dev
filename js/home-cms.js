@@ -427,7 +427,39 @@
     }
   }
 
+  function readHomeCache() {
+    try {
+      const raw = localStorage.getItem("elite_cms_cache_home");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeHomeCache(payload) {
+    try {
+      if (payload && payload.content) {
+        localStorage.setItem(
+          "elite_cms_cache_home",
+          JSON.stringify({ content: payload.content, updatedAt: payload.updatedAt || null }),
+        );
+      }
+    } catch {}
+  }
+
   async function loadLiveHome() {
+    const cached = readHomeCache();
+    const cachedStr = cached?.content ? JSON.stringify(cached.content) : "";
+    if (cached?.content) {
+      applyHomeContent(cached.content);
+      if (
+        !document.body.classList.contains("page-about") &&
+        !document.body.classList.contains("page-rooms")
+      ) {
+        document.documentElement.classList.remove("cms-hydrating");
+      }
+    }
+
     try {
       const json = window.__homeCmsFetch
         ? await window.__homeCmsFetch
@@ -435,10 +467,13 @@
             r.ok ? r.json() : null,
           );
       if (json && json.ok && json.content) {
-        applyHomeContent(json.content);
+        writeHomeCache(json);
+        if (JSON.stringify(json.content) !== cachedStr) {
+          applyHomeContent(json.content);
+        }
       }
     } catch {
-      // Offline / network fallback keeps default HTML
+      // Offline / network fallback keeps cached or default HTML
     } finally {
       if (
         !document.body.classList.contains("page-about") &&

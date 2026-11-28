@@ -270,7 +270,38 @@
     }
   }
 
+  function readPageCache(key) {
+    try {
+      const raw = localStorage.getItem("elite_cms_cache_" + key);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writePageCache(key, payload) {
+    try {
+      if (payload && payload.content) {
+        localStorage.setItem(
+          "elite_cms_cache_" + key,
+          JSON.stringify({ content: payload.content, updatedAt: payload.updatedAt || null }),
+        );
+      }
+    } catch {}
+  }
+
   async function loadLiveRooms() {
+    const cachedRooms = readPageCache("rooms");
+    const cachedHome = readPageCache("home");
+    const cachedRoomsStr = cachedRooms?.content ? JSON.stringify(cachedRooms.content) : "";
+    const cachedHomeStr = cachedHome?.content ? JSON.stringify(cachedHome.content) : "";
+    if (cachedRooms?.content) {
+      applyRoomsContent(cachedRooms.content, cachedHome?.content || null);
+      if (cachedHome?.content) {
+        document.documentElement.classList.remove("cms-hydrating");
+      }
+    }
+
     try {
       const [roomsJson, homeJson] = await Promise.all([
         window.__roomsCmsFetch
@@ -281,10 +312,15 @@
         window.__homeCmsFetch || Promise.resolve(null),
       ]);
       if (roomsJson && roomsJson.ok && roomsJson.content) {
-        applyRoomsContent(roomsJson.content, homeJson?.content || null);
+        writePageCache("rooms", roomsJson);
+        const freshRoomsStr = JSON.stringify(roomsJson.content);
+        const freshHomeStr = homeJson?.content ? JSON.stringify(homeJson.content) : "";
+        if (freshRoomsStr !== cachedRoomsStr || freshHomeStr !== cachedHomeStr) {
+          applyRoomsContent(roomsJson.content, homeJson?.content || cachedHome?.content || null);
+        }
       }
     } catch {
-      // Fallback keeps static HTML
+      // Fallback keeps cached or static HTML
     } finally {
       document.documentElement.classList.remove("cms-hydrating");
     }
