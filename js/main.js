@@ -139,7 +139,7 @@ if (modalBackdrop) {
 
 /* Auto-rotate room-card images every 5 seconds on every page that contains room cards. */
 const ROOM_MEDIA = {
-  "4 Seater Room": [
+  "3 Seater Room": [
     "images/3 seater 3.jpeg",
     "images/3 seater 1 .jpeg",
     "images/3 Seater Room.jpeg",
@@ -433,22 +433,32 @@ if (propertyRoot) {
         const otherList = cmsCards.length
           ? cmsCards
               .filter(c => (c.slug || slugifyTitle(c.title)) !== requested)
-              .map(c => ({
-                name: c.title,
-                price: c.price || "",
-                priceUnit: c.priceUnit || "/ month",
-                image: c.image || "",
-                slug: c.slug || slugifyTitle(c.title)
-              }))
+              .map(c => {
+                const imgs = Array.from(
+                  new Set([c.image, ...(Array.isArray(c.extraImages) ? c.extraImages : [])].map(s => safeMediaUrl(s)).filter(Boolean))
+                );
+                return {
+                  name: c.title,
+                  price: c.price || "",
+                  priceUnit: c.priceUnit || "/ month",
+                  image: imgs[0] || "",
+                  images: imgs,
+                  slug: c.slug || slugifyTitle(c.title)
+                };
+              })
           : Object.keys(roomBySlug)
               .filter(k => k !== requested)
-              .map(k => ({
-                name: roomBySlug[k].name,
-                price: roomBySlug[k].price,
-                priceUnit: "/ month",
-                image: (ROOM_MEDIA[roomBySlug[k].name] || ROOM_MEDIA["4 Seater Room"])[0],
-                slug: k
-              }));
+              .map(k => {
+                const imgs = (ROOM_MEDIA[roomBySlug[k].name] || ROOM_MEDIA["4 Seater Room"] || []).filter(Boolean);
+                return {
+                  name: roomBySlug[k].name,
+                  price: roomBySlug[k].price,
+                  priceUnit: "/ month",
+                  image: imgs[0] || "",
+                  images: imgs,
+                  slug: k
+                };
+              });
 
         otherRoomsWrap.innerHTML = otherList.map(item => {
           const safeImg = safeMediaUrl(item.image);
@@ -466,6 +476,34 @@ if (propertyRoot) {
             </div>
           </article>`;
         }).join("");
+        if (Array.isArray(window.__propertyOtherRoomTimers)) {
+          window.__propertyOtherRoomTimers.forEach(t => clearInterval(t));
+        }
+        window.__propertyOtherRoomTimers = [];
+        otherRoomsWrap.querySelectorAll(".property-other-room-card").forEach((cardEl, idx) => {
+          const imgs = otherList[idx]?.images || [];
+          if (imgs.length < 2) return;
+          let curIdx = 0;
+          const timer = setInterval(() => {
+            const liveImg = cardEl.querySelector(".property-other-room-image img");
+            if (!liveImg || !document.body.contains(liveImg)) {
+              clearInterval(timer);
+              return;
+            }
+            const nextIdx = (curIdx + 1) % imgs.length;
+            const nextSrc = imgs[nextIdx];
+            const pre = new Image();
+            pre.src = nextSrc;
+            liveImg.classList.add("room-image-fade");
+            setTimeout(() => {
+              if (!document.body.contains(liveImg)) return;
+              liveImg.src = nextSrc;
+              liveImg.classList.remove("room-image-fade");
+              curIdx = nextIdx;
+            }, 180);
+          }, 4500);
+          window.__propertyOtherRoomTimers.push(timer);
+        });
         otherRoomsWrap.querySelectorAll("[data-other-room-enquiry]").forEach(btn => {
           btn.addEventListener("click", () => openRoomEnquiry(btn.dataset.roomName, btn.dataset.roomPrice));
         });

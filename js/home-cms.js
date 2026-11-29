@@ -59,6 +59,41 @@
   }
 
   // Shared Room Cards Sync (Home, About, aur Rooms sabhi pages par same cards)
+  function startSharedRoomRotators(cardElements, cardImageLists) {
+    if (Array.isArray(window.__cmsRoomRotationTimers)) {
+      window.__cmsRoomRotationTimers.forEach((id) => clearInterval(id));
+    }
+    window.__cmsRoomRotationTimers = [];
+
+    cardElements.forEach((cardEl, idx) => {
+      const images = cardImageLists[idx];
+      if (!Array.isArray(images) || images.length < 2) return;
+      let currentIdx = 0;
+
+      const timer = setInterval(() => {
+        const liveImg = cardEl.querySelector(".card-image img");
+        if (!liveImg || !document.body.contains(liveImg)) {
+          clearInterval(timer);
+          return;
+        }
+        const nextIdx = (currentIdx + 1) % images.length;
+        const nextSrc = images[nextIdx];
+        const preloader = new Image();
+        preloader.src = nextSrc;
+
+        liveImg.classList.add("room-image-fade");
+        setTimeout(() => {
+          if (!document.body.contains(liveImg)) return;
+          liveImg.src = nextSrc;
+          liveImg.classList.remove("room-image-fade");
+          currentIdx = nextIdx;
+        }, 180);
+      }, 4500);
+
+      window.__cmsRoomRotationTimers.push(timer);
+    });
+  }
+
   function applySharedRoomCards(data) {
     const roomsGrid = document.querySelector(".rooms-grid");
     const roomsSectionEl = roomsGrid?.closest("section");
@@ -77,6 +112,7 @@
     }
 
     if (Array.isArray(rs.cards)) {
+      const cardImageLists = [];
       roomsGrid.innerHTML = rs.cards
         .map((card) => {
           const hasPrice = Boolean(String(card.price || "").trim());
@@ -95,13 +131,28 @@
           const featuresHtml = (card.features || [])
             .map((f) => `<span>${esc(f)}</span>`)
             .join("");
-          const hasImg = Boolean(String(card.image || "").trim());
+
+          const rawImages = [
+            card.image,
+            ...(Array.isArray(card.extraImages) ? card.extraImages : []),
+          ];
+          const cardImages = Array.from(
+            new Set(
+              rawImages
+                .map((src) => safeUrl(src, ""))
+                .filter((src) => src && src !== "#"),
+            ),
+          );
+          cardImageLists.push(cardImages);
+
+          const coverImg = cardImages[0] || "";
+          const hasImg = Boolean(coverImg);
           const videoSrc = String(card.videoUrl || "").trim();
           const videoBadgeHtml = videoSrc
             ? `<button type="button" class="room-video-badge" data-room-video="${esc(safeUrl(videoSrc))}" data-room-video-title="${esc(card.title)}"><i class="fa-solid fa-play" aria-hidden="true"></i> Tour Video</button>`
             : "";
           const mediaInnerHtml = hasImg
-            ? `<img src="${esc(safeUrl(card.image))}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1">${videoBadgeHtml}`
+            ? `<img src="${esc(coverImg)}" alt="${esc(card.title)}" loading="lazy" data-cms-managed="1">${videoBadgeHtml}`
             : videoSrc
               ? `<video class="card-video-thumb" muted playsinline preload="metadata" src="${esc(safeUrl(videoSrc))}"></video>${videoBadgeHtml}`
               : "";
@@ -120,6 +171,8 @@
           </article>`;
         })
         .join("");
+
+      startSharedRoomRotators([...roomsGrid.querySelectorAll("[data-room-card]")], cardImageLists);
 
       // Rooms page par active filter re-apply aur compare table price sync
       const activeFilter = document.querySelector("[data-room-filter].active")?.dataset.roomFilter;
