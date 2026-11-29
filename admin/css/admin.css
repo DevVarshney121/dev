@@ -321,6 +321,7 @@ textarea { min-height: 82px; resize: vertical; }
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding-right: 4px;
 }
 
 .nav-item {
@@ -1230,4 +1231,64 @@ html[data-theme="light-blue"] .inq-badge.status-closed {
   background: #dcfce7;
   color: #15803d;
 }
+
+/* ---------------------------------------------------------------------------
+ * 9. CUSTOM THEMED SCROLLBARS (SIDEBAR + DASHBOARD WORKSPACE)
+ * --------------------------------------------------------------------------- */
+@supports not selector(::-webkit-scrollbar) {
+  .sidebar-nav,
+  body,
+  .workspace {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(245, 184, 46, 0.38) transparent;
+  }
+  html[data-theme="light-blue"] .sidebar-nav,
+  html[data-theme="light-blue"] body,
+  html[data-theme="light-blue"] .workspace {
+    scrollbar-color: rgba(29, 99, 235, 0.32) transparent;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 184, 46, 0.72);
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(245, 184, 46, 0.28);
+  border-radius: 999px;
+}
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: var(--gold);
+}
+
+html[data-theme="light-blue"] ::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+}
+html[data-theme="light-blue"] ::-webkit-scrollbar-thumb:hover,
+html[data-theme="light-blue"] .sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: rgba(29, 99, 235, 0.75);
+}
+html[data-theme="light-blue"] .sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(29, 99, 235, 0.25);
+}
+
 
