@@ -129,9 +129,25 @@
           .map((item) => {
             const cat = String(item.category || "exterior").toLowerCase().trim();
             const isHidden = currentFilter !== "all" && cat !== currentFilter;
-            const caption = item.caption || item.alt || "PG Photo";
+            const srcStr = String(item.src || "").trim();
+            const isVideo =
+              item.type === "video" ||
+              cat === "hostel-video" ||
+              /\.(mp4|webm|mov)(\?|$)/i.test(srcStr);
+            const caption = item.caption || item.alt || (isVideo ? "Hostel Video" : "PG Photo");
+            const safeMedia = safeUrl(srcStr, "");
+            if (!safeMedia || safeMedia === "#") return "";
+
+            if (isVideo) {
+              return `<article class="gallery-item" data-gallery-category="${esc(cat)}" data-lightbox data-media-type="video" data-video-src="${esc(safeMedia)}" data-caption="${esc(caption)}"${isHidden ? " hidden" : ""}>
+                <video class="gallery-video-thumb" muted playsinline preload="metadata" src="${esc(safeMedia)}#t=0.5"></video>
+                <span class="gallery-video-pill"><i class="fa-solid fa-play" aria-hidden="true"></i> Video</span>
+                <span class="gallery-label">${esc(caption)}</span>
+              </article>`;
+            }
+
             return `<article class="gallery-item" data-gallery-category="${esc(cat)}" data-lightbox data-caption="${esc(caption)}"${isHidden ? " hidden" : ""}>
-              <img src="${esc(safeUrl(item.src))}" alt="${esc(item.alt || caption)}" loading="lazy">
+              <img src="${esc(safeMedia)}" alt="${esc(item.alt || caption)}" loading="lazy">
               <span class="gallery-label">${esc(caption)}</span>
             </article>`;
           })

@@ -1,4 +1,4 @@
-const CACHE_NAME = "elite-stay-pg-v17";
+const CACHE_NAME = "elite-stay-pg-v18";
 
 const FILES_TO_CACHE = [
   "./",

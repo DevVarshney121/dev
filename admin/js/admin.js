@@ -1214,7 +1214,8 @@
     serviceCard: () => ({ icon: "fa-solid fa-star", title: "New Service Standard", description: "Describe this hygiene or service promise." }),
     comfortChip: () => ({ key: "amenity-" + Date.now(), title: "New Amenity", description: "Describe how this supports daily resident stay." }),
     galleryCat: () => ({ key: "cat-" + Date.now(), label: "New Category" }),
-    galleryItem: () => ({ category: "exterior", caption: "New PG Photo", src: "images/PG Exterior.png", alt: "The Elite Stay PG & Hostel" }),
+    galleryItem: () => ({ category: "exterior", type: "image", caption: "New PG Photo", src: "images/PG Exterior.png", alt: "The Elite Stay PG & Hostel" }),
+    galleryVideoItem: () => ({ category: "hostel-video", type: "video", caption: "Hostel Tour Video", src: "images/hostel-video-1.mp4", alt: "Hostel Tour Video" }),
     contactCard: () => ({ icon: "☎", title: "New Contact", value: "Add phone, email or info" }),
     quickInquiryCard: () => ({ image: "images/3 Seater Room.jpeg", title: "New Inquiry Option", description: "Explain how residents can inquire.", buttonText: "Inquire →", buttonUrl: "#contact-form" }),
     overviewPara: () => ({ heading: "New Section Point:", text: "Describe room comfort, storage or amenities for residents." }),
@@ -1265,8 +1266,16 @@
       }
       if (e.target.dataset.bind) {
         const target = targetOf(e.target);
-        setAt(target, e.target.dataset.bind, e.target.value);
+        const bindPath = e.target.dataset.bind;
+        setAt(target, bindPath, e.target.value);
         syncDerivedTextFields(target, true);
+        if (target === "gallery" && /^gallerySection\.items\.\d+\.(type|category)$/.test(bindPath)) {
+          const itemIdxMatch = /^gallerySection\.items\.(\d+)\.category$/.exec(bindPath);
+          if (itemIdxMatch && e.target.value === "hostel-video") {
+            setAt(target, `gallerySection.items.${itemIdxMatch[1]}.type`, "video");
+          }
+          renderPageEditor(pageKey);
+        }
         return;
       }
 
@@ -2360,6 +2369,9 @@
     const cats = (data.gallerySection?.categories || [])
       .filter((c) => String(c.key || "").toLowerCase() !== "all")
       .map((c) => ({ value: c.key, label: c.label }));
+    if (!cats.some((c) => String(c.value).toLowerCase() === "hostel-video")) {
+      cats.push({ value: "hostel-video", label: "Hostel Video" });
+    }
     const catOptions = cats.length
       ? cats
       : [
@@ -2370,6 +2382,7 @@
           { value: "residents", label: "Our Residents" },
           { value: "common", label: "Common Areas" },
           { value: "events", label: "Events" },
+          { value: "hostel-video", label: "Hostel Video" },
         ];
 
     return [
@@ -2413,19 +2426,31 @@
           </div>`).join("")}
         </div>
         <div class="sub-heading-row" style="margin-top:18px">
-          <h4>Gallery Photos (${(data.gallerySection?.items || []).length})</h4>
-          <button type="button" class="btn-outline-gold" data-add-item="gallerySection.items" data-template="galleryItem">+ Add Gallery Photo</button>
+          <h4>Gallery Photos &amp; Hostel Videos (${(data.gallerySection?.items || []).length})</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn-outline-gold" data-add-item="gallerySection.items" data-template="galleryItem">+ Add Gallery Photo</button>
+            <button type="button" class="btn-outline-gold" data-add-item="gallerySection.items" data-template="galleryVideoItem"><i class="fa-solid fa-video"></i> + Add Hostel Video</button>
+          </div>
         </div>
         <div class="items-list">
-          ${(data.gallerySection?.items || []).map((it, i, arr) => `<div class="item-card">
-            <div class="item-card-head"><strong>Photo #${i + 1}: ${esc(it.caption || it.alt)}</strong>${itemToolbar("gallerySection.items", i, arr.length)}</div>
-            <div class="form-2col">
-              ${selectField(p, "Category", `gallerySection.items.${i}.category`, catOptions)}
-              ${textField(p, "Photo Caption / Label", `gallerySection.items.${i}.caption`)}
-              ${textField(p, "Image Alt Text", `gallerySection.items.${i}.alt`, true)}
-              ${imageUploadField(p, "Gallery Photo", `gallerySection.items.${i}.src`, "gallery")}
-            </div>
-          </div>`).join("")}
+          ${(data.gallerySection?.items || []).map((it, i, arr) => {
+            const isVideoItem =
+              it.type === "video" ||
+              String(it.category || "").toLowerCase() === "hostel-video" ||
+              /\.(mp4|webm|mov)(\?|$)/i.test(String(it.src || ""));
+            return `<div class="item-card">
+              <div class="item-card-head"><strong>${isVideoItem ? "Video" : "Photo"} #${i + 1}: ${esc(it.caption || it.alt)}</strong>${itemToolbar("gallerySection.items", i, arr.length)}</div>
+              <div class="form-2col">
+                ${selectField(p, "Category", `gallerySection.items.${i}.category`, catOptions)}
+                ${selectField(p, "Media Type", `gallerySection.items.${i}.type`, [{ value: "image", label: "Photo (Image)" }, { value: "video", label: "Hostel Video (MP4/WebM)" }])}
+                ${textField(p, isVideoItem ? "Video Title / Caption" : "Photo Caption / Label", `gallerySection.items.${i}.caption`)}
+                ${textField(p, isVideoItem ? "Video Alt / Description" : "Image Alt Text", `gallerySection.items.${i}.alt`)}
+                ${isVideoItem
+                  ? videoUploadField(p, "Hostel Video (MP4 / WebM / MOV < 4.2 MB)", `gallerySection.items.${i}.src`, "videos")
+                  : imageUploadField(p, "Gallery Photo", `gallerySection.items.${i}.src`, "gallery")}
+              </div>
+            </div>`;
+          }).join("")}
         </div>`,
       ),
       sectionWrapper(

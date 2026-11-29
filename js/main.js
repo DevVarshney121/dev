@@ -559,16 +559,78 @@ if (propertyRoot) {
 
 const lightbox=document.querySelector("#lightbox");
 let lightboxItems=[],lightboxIndex=0;
-function showLightbox(index){if(!lightbox)return;lightboxItems=[...document.querySelectorAll("[data-lightbox]:not([hidden])")];lightboxIndex=(index+lightboxItems.length)%lightboxItems.length;const item=lightboxItems[lightboxIndex];const img=item.querySelector("img");lightbox.querySelector("img").src=img.src;lightbox.querySelector("img").alt=img.alt;lightbox.querySelector("[data-lightbox-caption]").textContent=item.dataset.caption||img.alt;lightbox.classList.add("show");}
+function isSafeLightboxUrl(url) {
+  const clean = String(url || "").trim();
+  const check = clean.replace(/[\u0000-\u0020]+/g, "");
+  return Boolean(clean) && !/^(javascript|vbscript):|^data:(text\/html|image\/svg\+xml)/i.test(check);
+}
+function closeLightbox() {
+  if (!lightbox) return;
+  const vidEl = lightbox.querySelector("video");
+  if (vidEl) {
+    vidEl.pause();
+    vidEl.removeAttribute("src");
+    vidEl.load();
+    vidEl.hidden = true;
+  }
+  lightbox.classList.remove("show");
+  lightbox.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("modal-open");
+}
+function showLightbox(index){
+  if(!lightbox)return;
+  lightboxItems=[...document.querySelectorAll("[data-lightbox]:not([hidden])")];
+  if(!lightboxItems.length)return;
+  lightboxIndex=(index+lightboxItems.length)%lightboxItems.length;
+  const item=lightboxItems[lightboxIndex];
+  const imgEl=lightbox.querySelector("img");
+  let vidEl=lightbox.querySelector("video");
+  if(!vidEl){
+    vidEl=document.createElement("video");
+    vidEl.controls=true;
+    vidEl.playsInline=true;
+    vidEl.autoplay=true;
+    vidEl.hidden=true;
+    imgEl?.insertAdjacentElement("afterend", vidEl);
+  }
+  const isVideo = item.dataset.mediaType === "video" || Boolean(item.dataset.videoSrc);
+  if (isVideo) {
+    const rawVid = item.dataset.videoSrc || item.querySelector("video")?.getAttribute("src") || "";
+    const cleanVid = rawVid.replace(/#t=[\d.]+$/i, "");
+    if (!isSafeLightboxUrl(cleanVid)) return;
+    if (imgEl) {
+      imgEl.hidden = true;
+      imgEl.removeAttribute("src");
+    }
+    vidEl.hidden = false;
+    vidEl.src = cleanVid;
+    vidEl.play().catch(() => {});
+  } else {
+    vidEl.pause();
+    vidEl.removeAttribute("src");
+    vidEl.load();
+    vidEl.hidden = true;
+    const itemImg = item.querySelector("img");
+    if (imgEl && itemImg && isSafeLightboxUrl(itemImg.src)) {
+      imgEl.hidden = false;
+      imgEl.src = itemImg.src;
+      imgEl.alt = itemImg.alt || item.dataset.caption || "";
+    }
+  }
+  lightbox.querySelector("[data-lightbox-caption]").textContent = item.dataset.caption || item.querySelector("img")?.alt || "";
+  lightbox.classList.add("show");
+  lightbox.setAttribute("aria-hidden", "false");
+  document.body.classList.add("modal-open");
+}
 document.addEventListener("click", (event) => {
   const item = event.target.closest("[data-lightbox]");
   if (!item) return;
   lightboxItems = [...document.querySelectorAll("[data-lightbox]:not([hidden])")];
   showLightbox(lightboxItems.indexOf(item));
 });
-if(lightbox){lightbox.querySelectorAll("[data-lightbox-close]").forEach(b=>b.addEventListener("click",()=>lightbox.classList.remove("show")));lightbox.querySelector("[data-lightbox-prev]")?.addEventListener("click",()=>showLightbox(lightboxIndex-1));lightbox.querySelector("[data-lightbox-next]")?.addEventListener("click",()=>showLightbox(lightboxIndex+1));lightbox.addEventListener("click",e=>{if(e.target===lightbox)lightbox.classList.remove("show")});}
+if(lightbox){lightbox.querySelectorAll("[data-lightbox-close]").forEach(b=>b.addEventListener("click",closeLightbox));lightbox.querySelector("[data-lightbox-prev]")?.addEventListener("click",()=>showLightbox(lightboxIndex-1));lightbox.querySelector("[data-lightbox-next]")?.addEventListener("click",()=>showLightbox(lightboxIndex+1));lightbox.addEventListener("click",e=>{if(e.target===lightbox)closeLightbox()});}
 document.addEventListener("keydown",e=>{if (e.key === "Escape") {
-  lightbox?.classList.remove("show");
+  closeLightbox();
   closeRoomDetailsModal();
 }
 if(lightbox?.classList.contains("show")&&e.key==="ArrowRight")showLightbox(lightboxIndex+1);if(lightbox?.classList.contains("show")&&e.key==="ArrowLeft")showLightbox(lightboxIndex-1);});
