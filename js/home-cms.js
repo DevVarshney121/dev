@@ -545,9 +545,5 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadLiveHome);
-  } else {
-    loadLiveHome();
-  }
+  loadLiveHome();
 })();

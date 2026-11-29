@@ -28,7 +28,12 @@
         try {
           hasCache = Boolean(localStorage.getItem("elite_cms_cache_rooms") && localStorage.getItem("elite_cms_cache_home"));
         } catch (e) {}
-        document.documentElement.classList.add("cms-hydrating");
+        if (hasCache) {
+          document.documentElement.classList.add("cms-hydrating");
+          setTimeout(function () {
+            document.documentElement.classList.remove("cms-hydrating");
+          }, 200);
+        }
         window.__cmsFetchPage = function (pageKey, apiFallback) {
           if (!isLocal) {
             return fetch(SB_URL + "?page_key=eq." + encodeURIComponent(pageKey) + "&select=content,updated_at", {
@@ -56,9 +61,6 @@
         };
         window.__homeCmsFetch = window.__cmsFetchPage("home", "/api/home");
         window.__roomsCmsFetch = window.__cmsFetchPage("rooms", "/api/page?key=rooms");
-        setTimeout(function () {
-          document.documentElement.classList.remove("cms-hydrating");
-        }, hasCache ? 400 : 1200);
       })();
     </script>
 </head>

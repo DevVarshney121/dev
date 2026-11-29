@@ -360,25 +360,20 @@
 
   async function loadLiveAbout() {
     const cachedAbout = readPageCache("about");
-    const cachedHome = readPageCache("home");
     const cachedAboutStr = cachedAbout?.content ? JSON.stringify(cachedAbout.content) : "";
     if (cachedAbout?.content) {
       applyAboutContent(cachedAbout.content);
-      if (cachedHome?.content) {
-        document.documentElement.classList.remove("cms-hydrating");
-      }
+      document.documentElement.classList.remove("cms-hydrating");
     }
 
     try {
-      // Wait for both About data and Home room-cards data so page reveals cleanly in one frame
-      const [aboutJson] = await Promise.all([
+      const aboutJson = await (
         window.__aboutCmsFetch
           ? window.__aboutCmsFetch
           : fetch(`/api/page?key=about&_t=${Date.now()}`, { cache: "no-store" }).then((r) =>
               r.ok ? r.json() : null,
-            ),
-        window.__homeCmsFetch || Promise.resolve(null),
-      ]);
+            )
+      );
       if (aboutJson && aboutJson.ok && aboutJson.content) {
         writePageCache("about", aboutJson);
         if (JSON.stringify(aboutJson.content) !== cachedAboutStr) {
@@ -392,9 +387,5 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadLiveAbout);
-  } else {
-    loadLiveAbout();
-  }
+  loadLiveAbout();
 })();

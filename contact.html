@@ -26,7 +26,12 @@
         var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impjc21zdmNjamZzanNudndpZmZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MTcyNzksImV4cCI6MjExMTI5MzI3OX0.FTaoH8OjXkBLHrU_mcPGHlTRg1Kwm9JI4RZxyU2WE7M";
         var hasCache = false;
         try { hasCache = Boolean(localStorage.getItem("elite_cms_cache_contact")); } catch (e) {}
-        document.documentElement.classList.add("cms-hydrating");
+        if (hasCache) {
+          document.documentElement.classList.add("cms-hydrating");
+          setTimeout(function () {
+            document.documentElement.classList.remove("cms-hydrating");
+          }, 200);
+        }
         window.__cmsFetchPage = function (pageKey, apiFallback) {
           if (!isLocal) {
             return fetch(SB_URL + "?page_key=eq." + encodeURIComponent(pageKey) + "&select=content,updated_at", {
@@ -53,9 +58,6 @@
             .catch(function () { return null; });
         };
         window.__contactCmsFetch = window.__cmsFetchPage("contact", "/api/page?key=contact");
-        setTimeout(function () {
-          document.documentElement.classList.remove("cms-hydrating");
-        }, hasCache ? 400 : 1200);
       })();
     </script>
 </head>

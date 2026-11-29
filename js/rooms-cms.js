@@ -298,9 +298,7 @@
     const cachedHomeStr = cachedHome?.content ? JSON.stringify(cachedHome.content) : "";
     if (cachedRooms?.content) {
       applyRoomsContent(cachedRooms.content, cachedHome?.content || null);
-      if (cachedHome?.content) {
-        document.documentElement.classList.remove("cms-hydrating");
-      }
+      document.documentElement.classList.remove("cms-hydrating");
     }
 
     try {
@@ -327,9 +325,5 @@
     }
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", loadLiveRooms);
-  } else {
-    loadLiveRooms();
-  }
+  loadLiveRooms();
 })();
